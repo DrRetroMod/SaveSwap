@@ -7,6 +7,9 @@ Converts and edits game saves for 42 consoles and handhelds: emulator saves, car
 Download it from [Releases](https://github.com/DrRetroMod/SaveSwap/releases/latest).
 
 - **Mac app** (macOS 13 or later): unzip it, open it, then drop a save on the window. It is not notarized by Apple, so the first time macOS blocks it: go to System Settings, Privacy & Security, and choose Open Anyway.
+- **Windows** (10 or later, 64-bit): unzip it anywhere and run `SaveSwap.exe`. It is not signed, so Windows may show a warning first: choose More info, then Run anyway.
+- **Linux** (64-bit Intel or AMD): install the `.deb`, or unpack the `.tar.gz` and run `SaveSwap`. Its `README.txt` covers the sandbox message some systems show.
+- **Android** (8.0 or later): open the `.apk` and allow installing from that source. The app has no internet access.
 - **Any computer:** download the `.html` file and open it in a current browser. It is one file and needs no internet.
 
 | Tab | What it does |
@@ -36,6 +39,7 @@ npm test         # run the tests
 npm run build    # dist/SaveSwap.html
 npm run mac      # the Mac app (needs the Xcode command line tools)
 npm run android  # the Android app (needs a JDK and the Android SDK)
+npm run desktop  # the Windows and Linux apps (downloads Electron once, about 280 MB)
 npm run docs     # regenerate the pages in docs/
 ```
 
