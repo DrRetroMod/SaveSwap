@@ -1,4 +1,4 @@
-// Compression, encryption and archive code that the less common save formats need. Own code, written from format facts.
+// Compression, encryption and archive code that the less common save formats need. Own code, written from format facts, except the LZARI unpacker (see there).
 import { AES_INV, AES_SBOX, SaveError, aesKeys, concat, crc32, filled, gmul, hasAt, inflate, put16, put32, sha1, u16, u32 } from './bytes.js';
 
 // ---------- AES-128 over many blocks, with lookup tables ----------
@@ -116,7 +116,7 @@ export function lzo(b) {
   return Uint8Array.from(out);
 }
 
-// ---------- LZARI (PS2 Action Replay MAX saves). Model by Haruhiko Okumura; ported from the public-domain mymc. ----------
+// ---------- LZARI (PS2 Action Replay MAX saves). Model by Haruhiko Okumura; ported from the public-domain mymc by Ross Ridge. ----------
 export function unLzari(b, size) {
   const HIST = 4096; const CHARS = 314; const Q = 32768;
   const out = new Uint8Array(size); let n = 0; let bit = 0;

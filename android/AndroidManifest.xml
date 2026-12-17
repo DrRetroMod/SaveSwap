@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No permissions: the app has no internet access, and files are only reached through Android's own pickers. -->
+<!-- Files are only reached through Android's own pickers. The internet is only used by Update.java, to get a new version from GitHub. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.saveswap">
+  <uses-permission android:name="android.permission.INTERNET"/>
   <application android:label="SaveSwap" android:icon="@mipmap/icon" android:theme="@style/App" android:allowBackup="false" android:largeHeap="true">
     <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">

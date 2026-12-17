@@ -1,7 +1,7 @@
 // Writes the coverage, compatibility, testing and roadmap pages from the registry and docs/evidence.mjs.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { SYSTEMS } from '../src/core/systems.js';
-import { ADDED, COMMITS, CROSS, SAMPLE, SOURCES } from './evidence.mjs';
+import { ADDED, COMMITS, CROSS, LICENCES, SAMPLE, SOURCES } from './evidence.mjs';
 
 const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
 const table = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.map(cell).join(' | ')} |`), ''].join('\n');
@@ -117,7 +117,9 @@ ${soft.length} entries. The layouts come from each emulator’s source code or f
 ${rows(soft)}
 ## Source versions that were read
 
-${table(['Project', 'Commit'], Object.entries(COMMITS).map(([r, c]) => [`[${r}](https://github.com/${r}/tree/${c})`, `\`${c.slice(0, 10)}\``]))}`);
+Read for facts about file layouts. Their code is not part of SaveSwap.
+
+${table(['Project', 'Commit', 'Its licence'], Object.entries(COMMITS).map(([r, c]) => [`[${r}](https://github.com/${r}/tree/${c})`, `\`${c.slice(0, 10)}\``, LICENCES[r] || 'See the project']))}`);
 page('ORIGINAL_HARDWARE_COMPATIBILITY.md', `# Original hardware and accessories
 
 ${made}
@@ -157,7 +159,8 @@ ${all.filter((x) => x.f.readOnly && !isState(x.f)).map((x) => `- **${x.s.name}, 
 ## Protected saves
 
 - PS Vita, PS4 and Switch saves must be decrypted on the console first. PS5, Xbox One and newer are not supported.
-- PS3 and many PSP saves need the game’s key. No keys come with the app.
+- These need console keys, which do not come with the app: ${all.filter((x) => x.f.keys).map((x) => `${x.s.name} “${x.f.name}”`).join(', ')}. Opening \`.vmp\` and \`.psv\` files works without. Add your own key file under Formats, Console keys.
+- PS3 and many PSP saves also need the game’s own key.
 
 ## Other
 
@@ -211,4 +214,9 @@ ${table(['Work', 'Why, and what is missing'], later)}
 ## Looked at and left out
 
 ${table(['Platform', 'Reason'], not)}`);
+const start = '<!-- list: npm run docs -->'; const end = '<!-- /list -->'; const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+const types = (s) => s.formats.map((f) => `${f.name}${f.ext.length ? ` (${f.ext.slice(0, 4).map((e) => `.${e}`).join(', ')})` : ''}${f.readOnly ? ' ¹' : f.writeOnly ? ' ²' : ''}${f.keys ? ' ³' : ''}`).join(' · ');
+const projects = Object.keys(COMMITS).map((r) => `[${r.split('/')[1]}](https://github.com/${r})${LICENCES[r] ? ` (${LICENCES[r]})` : ''}`).join(', ');
+const fill = (t, a, b, body) => { const i = t.indexOf(a); const j = t.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`README.md has no ${a}`); return `${t.slice(0, i + a.length)}\n${body}\n${t.slice(j)}`; };
+writeFileSync(new URL('../README.md', import.meta.url), fill(fill(readme, start, end, `${SYSTEMS.length} consoles and ${all.length} save types.\n\n${table(['Console', 'Save types'], SYSTEMS.map((s) => [`**${s.name}**`, types(s)]))}\n¹ Can be opened but not written. ² Can be written but not opened. ³ Needs [console keys](#console-keys).`), '<!-- projects -->', '<!-- /projects -->', projects));
 export const counts = { consoles: SYSTEMS.length, formats: all.length, pairs, soft: soft.length, hard: hard.length, sampled: all.filter(sampled).length, tests, projects: Object.keys(COMMITS).length };

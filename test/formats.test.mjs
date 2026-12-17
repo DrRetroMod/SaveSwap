@@ -10,6 +10,7 @@ import { isSarooCart, sarooCartBuild, sarooCartList, scdBuild, scdList } from '.
 import { aesCbc, packLzari, sha256, unLzari, unLzo, lzo, zipList, zipStore } from '../src/core/codecs.js';
 import { diff, findAll, patchApply, patchText, sums, toBytes } from '../src/core/edit.js';
 import { pspDecrypt, sfoCheck } from '../src/core/psp.js';
+import { KEY_GROUPS, findKeys, hasKeys, savedKeys, setKeys } from '../src/core/keys.js';
 import { convert, detect, optionsFor, read, targets, unwrap, verify, write } from '../src/core/convert.js';
 import { commonSystems, convertMany, inspect } from '../src/core/batch.js';
 import { buildReport, reportText } from '../src/core/report.js';
@@ -44,6 +45,8 @@ const ps2 = put(noise(8 << 20, 4), 0, 'Sony PS2 Memory Card Format 1.2.0.0');
 const pce = put(filled(2048), 0, 'HUBM'); pce.set([0, 0x88, 0x10, 0x80], 4); pce.set(noise(300), 16);
 const sram = put(noise(32768, 5), 0x20, 'F-ZERO X');
 
+// Made-up console keys: the real ones are not part of this project. Locking and unlocking must work with any key.
+const SIZE = { ps3gen: 20, ps3sfo: 20, cbs: 256 }; const fakeKeys = Object.fromEntries(KEY_GROUPS.flatMap((g) => Object.keys(g.keys)).map((id, i) => [id, noise(SIZE[id] || 16, 500 + i)])); setKeys(fakeKeys);
 // A made-up GBA/GB/NES ROM and PSP folder, for formats that take details from them.
 const rom = put(noise(65536, 99), 0, 'COPYRIGHT BY SNK CORPORATION');
 const key = noise(16, 98);
@@ -266,7 +269,7 @@ test('PS3 saves decrypt, keep their signature, and refuse a wrong key', async ()
   const b = filled(32768); put32(b, 4, 0x50464442); put32(b, 12, 3); b.set(noise(16, 31), 16); b.set(noise(20, 32), 72); put32(b, 100, 57); put32(b, 108, 114); put32(b, 116, 2); for (let i = 0; i < 57; i += 1) put32(b, 124 + i * 8, 114);
   const hash = (n) => Number([...n].reduce((a, c) => BigInt.asUintN(64, a * 31n + BigInt(c.charCodeAt(0))), 0n) % 57n); const table = 120 + 57 * 8;
   ['PARAM.SFO', 'GAME.SAV'].forEach((n, i) => { const at = table + i * 272; put32(b, at + 4, 114); put(b, at + 8, n); b.set(noise(64, 33 + i), at + 80); put32(b, 124 + hash(n) * 8, i); });
-  b.set(hmacSha1(hx('0000000000000000000000000000000000000000'), sfo3), table + 144); const p = { b, cap: 57, reserved: 114, table, sigs: table + 114 * 272, secret: b.slice(72, 92), entries: ['PARAM.SFO', 'GAME.SAV'].map((name, i) => ({ at: table + i * 272, name })) };
+  b.set(hmacSha1(fakeKeys.ps3sfo, sfo3), table + 144); const p = { b, cap: 57, reserved: 114, table, sigs: table + 114 * 272, secret: b.slice(72, 92), entries: ['PARAM.SFO', 'GAME.SAV'].map((name, i) => ({ at: table + i * 272, name })) };
   const data = noise(1001, 40); const id = noise(16, 41); const enc = encryptFile(p, p.entries[1], id, data); const pfd = pfdSeal(p); assert.equal(guarded(pfdOpen(pfd)).length, 1); assert.equal(cbc(filled(16), id, filled(16), false).length, 16);
   const zip = tree({ 'BLES00000-TEST/PARAM.SFO': sfo3, 'BLES00000-TEST/PARAM.PFD': pfd, 'BLES00000-TEST/GAME.SAV': enc, 'BLES00000-TEST/ICON0.PNG': two });
   assert.equal(detect(zip, 'x.zip').candidates[0].format, 'console'); await assert.rejects(read(zip, 'ps3', 'console'), /encrypted/); await assert.rejects(read(zip, 'ps3', 'console', { key: noise(16, 42) }), /does not fit/);
@@ -443,4 +446,21 @@ test('damaged input never crashes a reader in an unplanned way', async () => {
     try { f.detect(b); const r = await read(b, id, f.id, { name: 'x', rom, disk, key, sfo }); cardViews(getSystem(id), r.parts).forEach((v) => v.list(r.parts[v.part])); } catch (e) { if (e.name !== 'SaveError' && e.constructor.name !== 'SaveError') odd.set(`${id}/${f.id}: ${e.message}`, i); }
   }
   assert.deepEqual([...odd.keys()], []);
+});
+
+test('formats that need console keys say so, and no key is part of the app', async () => {
+  const card = SAMPLES.ps1[0].card; const vmp = await out1('ps1', 'vmp', { card });
+  try {
+    setKeys({}); assert.ok(KEY_GROUPS.every((g) => !hasKeys(g.id)));
+    await assert.rejects(write('ps1', 'vmp', { card }, {}, 'x'), /console keys for PS1 and PS2/); await assert.rejects(write('psp', 'enc', SAMPLES.psp[0], OPTS, 'x'), /console keys for PSP/);
+    assert.ok(same((await read(vmp, 'ps1', 'vmp')).parts.card, card), 'opening a .vmp needs no key'); assert.equal((await write('ps1', 'raw', { card }, {}, 'x')).files.length, 1);
+    for (const sys of SYSTEMS) for (const f of sys.formats) if (f.keys) assert.ok(KEY_GROUPS.some((g) => g.id === f.keys), `${sys.id}/${f.id}`);
+    assert.deepEqual(findKeys(ascii(`a = ${hex(noise(16, 3))}\nb = 0x12, 0x34`)), []); assert.deepEqual(findKeys(noise(4000)), []); assert.deepEqual(savedKeys(), {});
+  } finally { setKeys(fakeKeys); }
+});
+
+// Runs only where someone has their own keys: SAVESWAP_KEYS=/path/to/keyfile npm test
+test('a real key file is recognized', { skip: !process.env.SAVESWAP_KEYS }, async () => {
+  const { readFileSync } = await import('node:fs');
+  try { setKeys({}); findKeys(new Uint8Array(readFileSync(process.env.SAVESWAP_KEYS))); assert.deepEqual(KEY_GROUPS.filter((g) => !hasKeys(g.id)).map((g) => g.id), []); } finally { setKeys(fakeKeys); }
 });

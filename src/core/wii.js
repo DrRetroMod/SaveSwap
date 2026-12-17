@@ -1,14 +1,13 @@
 // Wii data.bin saves (the files in private/wii/title on an SD card). Read only: a Wii accepts only files signed by a Wii.
 import { SaveError, concat, filled, hasAt, put16, text, u16, u32 } from './bytes.js';
 import { aesCbc } from './codecs.js';
+import { secret } from './keys.js';
 
-const KEY = Uint8Array.of(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
-const IV = Uint8Array.of(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
 export const isWii = (b) => b.length > 0xf140 && u32(b, 0xf0c0) === 0x70 && hasAt(b, 0xf0c4, 'Bk');
 export const wiiGame = (b) => text(b, 0xf0c0 + 0x64, 4);
 export function wiiRead(b) {
   if (!isWii(b)) throw new SaveError('This is not a Wii data.bin save.');
-  const top = aesCbc(b.slice(0, 0x80), KEY, IV, true);
+  const top = aesCbc(b.slice(0, 0x80), secret('wii'), secret('wiiiv'), true);
   let name = ''; for (let o = 0x40; o < 0x80; o += 2) { const c = u16(top, o); if (!c) break; name += String.fromCharCode(c); }
   const files = []; let o = 0xf0c0 + 0x80;
   for (let i = u32(b, 0xf0cc); i > 0; i -= 1) {
@@ -16,7 +15,7 @@ export function wiiRead(b) {
     const size = u32(b, o + 4); const type = b[o + 10]; const path = text(b, o + 0xb, 64); const iv = b.slice(o + 0x50, o + 0x60); o += 0x80;
     if (type === 2) { files.push({ name: path, folder: true }); continue; }
     const padded = Math.ceil(size / 64) * 64; if (o + size > b.length) throw new SaveError('This Wii save is cut short.');
-    const body = b.slice(o, o + padded); files.push({ name: path, data: aesCbc(body.length % 16 ? concat(body, filled(16 - (body.length % 16))) : body, KEY, iv, true).slice(0, size) }); o += padded;
+    const body = b.slice(o, o + padded); files.push({ name: path, data: aesCbc(body.length % 16 ? concat(body, filled(16 - (body.length % 16))) : body, secret('wii'), iv, true).slice(0, size) }); o += padded;
   }
   return { title: name, game: wiiGame(b), files };
 }

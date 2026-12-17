@@ -61,15 +61,21 @@ function brand(exe) {
 }
 
 // ---------- packages ----------
+/** SaveSwap’s own files, which an update replaces. In the update file, “electron” is the oldest major version they run on: raise it only if they use something newer. “android” is the same for SHELL in Update.java. */
+const own = () => ({ 'index.html': readFileSync('dist/SaveSwap.html'), 'icon.png': png(256), ...Object.fromEntries(['app.cjs', 'preload.cjs', 'update.cjs'].map((f) => [f, readFileSync(`desktop/${f}`)])) });
+function updateFile() {
+  const out = `dist/SaveSwap-${version}-update.json.gz`; const list = Object.fromEntries(Object.entries(own()).map(([f, b]) => [f, b.toString('base64')]));
+  writeFileSync(out, gzipSync(JSON.stringify({ version, electron: 45, android: 1, files: list }), { level: 9 })); console.log(`${out}  ${(statSync(out).size / 1024).toFixed(0)} KB`);
+}
 function unpack(target) {
   const name = `electron-v${VERSION}-${target}.zip`; const zip = join(cache, name); mkdirSync(cache, { recursive: true });
   if (!existsSync(zip)) { console.log(`Downloading ${name}`); run('curl', ['-fsL', '-o', `${zip}.part`, `https://github.com/electron/electron/releases/download/v${VERSION}/${name}`]); renameSync(`${zip}.part`, zip); }
   if (createHash('sha256').update(readFileSync(zip)).digest('hex') !== HASH[target]) throw new Error(`${zip} is not the expected file. Delete it and try again.`);
   const dir = join(tmp, `SaveSwap-${version}-${target === 'win32-x64' ? 'windows' : 'linux'}-x64`); mkdirSync(dir); run('unzip', ['-q', zip, '-d', dir]);
   rmSync(join(dir, 'resources', 'default_app.asar')); for (const f of readdirSync(join(dir, 'locales'))) if (!/^en-US\./.test(f)) rmSync(join(dir, 'locales', f));
-  renameSync(join(dir, 'LICENSE'), join(dir, 'LICENSE.electron.txt'));
-  const to = join(dir, 'resources', 'app'); mkdirSync(to); copyFileSync('dist/SaveSwap.html', join(to, 'index.html')); for (const f of ['main.cjs', 'preload.cjs']) copyFileSync(`desktop/${f}`, join(to, f));
-  writeFileSync(join(to, 'icon.png'), png(256)); writeFileSync(join(to, 'package.json'), JSON.stringify({ name: 'saveswap', productName: 'SaveSwap', version, main: 'main.cjs' })); return dir;
+  renameSync(join(dir, 'LICENSE'), join(dir, 'LICENSE.electron.txt')); copyFileSync('LICENSE', join(dir, 'LICENSE.txt')); copyFileSync('THIRD_PARTY.md', join(dir, 'THIRD_PARTY.txt'));
+  const to = join(dir, 'resources', 'app'); mkdirSync(to); copyFileSync('desktop/main.cjs', join(to, 'main.cjs')); for (const [f, data] of Object.entries(own())) writeFileSync(join(to, f), data);
+  writeFileSync(join(to, 'package.json'), JSON.stringify({ name: 'saveswap', productName: 'SaveSwap', version, main: 'main.cjs' })); return dir;
 }
 const size = (f) => console.log(`${f}  ${(statSync(f).size / 1048576).toFixed(0)} MB`);
 
@@ -104,4 +110,4 @@ function linux() {
   const deb = `dist/SaveSwap-${version}-linux-amd64.deb`; writeFileSync(deb, Buffer.concat([Buffer.from('!<arch>\n'), ...member('debian-binary', Buffer.from('2.0\n')), ...member('control.tar.gz', tar([{ name: './', mode: 0o755, dir: true }, { name: './control', data: Buffer.from(control), mode: 0o644 }])), ...member('data.tar.gz', tar(data))])); size(deb);
 }
 
-try { await import('../build.mjs'); const want = process.argv[2]; if (want !== 'linux') windows(); if (want !== 'windows') linux(); } finally { rmSync(tmp, { recursive: true, force: true }); }
+try { await import('../build.mjs'); const want = process.argv[2]; updateFile(); if (want !== 'update' && want !== 'linux') windows(); if (want !== 'update' && want !== 'windows') linux(); } finally { rmSync(tmp, { recursive: true, force: true }); }

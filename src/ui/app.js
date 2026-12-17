@@ -10,6 +10,7 @@ import { KINDS, diff, findAll, patchApply, patchText, sums, toBytes, xor } from 
 import { isRaState } from '../core/states.js';
 import { zipStore } from '../core/codecs.js';
 import { isDisk, xboxSaves } from '../core/xbox.js';
+import { KEY_GROUPS, findKeys, hasKeys, savedKeys, setKeys } from '../core/keys.js';
 
 const $ = (id) => document.getElementById(id);
 function h(tag, props = {}, ...kids) {
@@ -241,16 +242,63 @@ function contents(sys) {
   const all = Object.keys(S.parts).map((k) => `${label(sys, k)} (${fmtSize(S.parts[k].length)})`);
   return all.length > 6 ? `${all.length} files, ${fmtSize(Object.values(S.parts).reduce((n, b) => n + b.length, 0))} in all` : all.join(', ');
 }
+// ---------- console keys ----------
+// Kept on this device only, next to the app's own settings.
+const keyStore = { load() { try { return JSON.parse(localStorage.getItem('keys') || '{}'); } catch { return {}; } }, save() { try { localStorage.setItem('keys', JSON.stringify(savedKeys())); return true; } catch { return false; } } };
+setKeys(keyStore.load());
+async function addKeys(list) {
+  const had = KEY_GROUPS.filter((g) => hasKeys(g.id)).length; let n = 0; for (const f of list) n += findKeys(await readFile(f)).length;
+  if (!n) { toast('No console keys that SaveSwap can use were found in this file.'); return; }
+  const kept = keyStore.save(); const now = KEY_GROUPS.filter((g) => hasKeys(g.id)).length;
+  toast(`${n} ${n === 1 ? 'key' : 'keys'} added. ${now > had ? 'More formats work now.' : ''}${kept ? '' : ' They could not be stored, so add them again next time.'}`);
+  if (S.file && S.error && S.system) await load(); render();
+}
+const keysButton = () => h('button', { onclick: () => $('keyfile').click() }, 'Add key file…');
+function keysBox() {
+  return h('section', { className: 'updates', id: 'keys' }, h('b', {}, 'Console keys'),
+    h('p', { className: 'small' }, 'A few formats are locked with keys that belong to Sony, Nintendo or CodeBreaker. SaveSwap does not include them. They are kept in a separate repository, github.com/DrRetroMod/SaveSwap-keys, which the app never contacts. Add any text or binary file that holds them. SaveSwap finds the ones it knows and keeps them on this device only.'),
+    h('ul', { className: 'small' }, KEY_GROUPS.map((g) => h('li', {}, `${g.name}: `, h('b', {}, hasKeys(g.id) ? 'ready' : 'needs keys')))),
+    h('div', { className: 'bar' }, keysButton(), Object.keys(savedKeys()).length > 0 && h('button', { onclick: () => { if (!window.confirm('Remove the console keys from this device?')) return; setKeys({}); keyStore.save(); render(); } }, 'Remove keys')));
+}
+
+// ---------- updates ----------
+// The apps look for updates themselves; the page only asks and shows. In a browser there is nothing to install, so it links to the downloads.
+const updater = window.webkit?.messageHandlers?.update; const RELEASES = 'https://github.com/DrRetroMod/SaveSwap/releases/latest';
+const U = { check: true, auto: true, found: null, busy: '', text: '' };
+const askApp = async (name) => { try { return JSON.parse(await updater.postMessage(name)); } catch (e) { console.error(e); return { error: 'The update check did not work.' }; } };
+async function checkUpdates(quiet) {
+  if (U.busy) return; if (!quiet) { U.busy = 'Checking…'; U.text = ''; render(); }
+  const r = await askApp(quiet ? 'launch' : 'check'); U.busy = ''; if (r.version) U.found = r.newer ? r : null;
+  if (!quiet) U.text = r.error || (r.newer ? '' : 'You have the newest version.');
+  if (quiet && r.newer && U.auto && !r.failed && !S.file && !S.batch) { await installUpdate(); return; }
+  if (quiet && r.newer && (S.file || S.batch)) toast(`SaveSwap ${r.version} is available. You can install it under Formats.`); if (!quiet || r.newer) render();
+}
+async function installUpdate() {
+  if (U.busy || !leaveOk()) return; const was = S.dirty; S.dirty = false; U.busy = 'Downloading and installing…'; U.text = ''; render();
+  const r = await askApp('install'); U.busy = ''; U.text = r.error || r.done || ''; if (r.error) S.dirty = was; render();
+}
+function updatesBox() {
+  if (!updater) return h('p', { className: 'small dim updates' }, `SaveSwap ${VERSION}. `, h('a', { href: RELEASES, target: '_blank', rel: 'noreferrer' }, 'Look for a newer version'));
+  const box = (key, text) => h('label', { className: 'small' }, h('input', { type: 'checkbox', checked: U[key], onchange: (e) => { U[key] = e.target.checked; askApp(`${key}:${U[key] ? 'on' : 'off'}`); render(); } }), ` ${text}`);
+  return h('section', { className: 'updates', id: 'updates' },
+    U.found && h('p', {}, h('b', {}, `SaveSwap ${U.found.version} is available.`), ` You have ${VERSION}.`),
+    h('div', { className: 'bar' }, U.found && h('button', { id: 'update-install', className: 'primary', disabled: !!U.busy, onclick: installUpdate }, 'Install and restart'),
+      !U.found && h('span', { className: 'small dim' }, `SaveSwap ${VERSION}`), !U.found && h('button', { id: 'update-check', disabled: !!U.busy, onclick: () => checkUpdates(false) }, 'Check for updates'), h('span', { className: 'small', role: 'status' }, U.busy || U.text)),
+    box('check', 'Check once a day when the app opens. This asks GitHub for the version number and sends nothing about your saves.'), U.check && box('auto', 'Install updates by itself and restart, if no save is open'));
+}
+
 // ---------- Convert ----------
 function convertView() {
   if (S.batch) return batchView();
   if (!S.file) {
     return h('div', { className: 'drop' },
       h('div', { className: 'cart', onclick: () => $('file').click() }, h('div', { className: 'label' }, h('b', {}, touch ? 'Open a save' : 'Drop a save here'), h('span', { className: 'small' }, '.sav .srm .sra .eep .fla .mpk .mcr .ps2 .psu .vmp .gci .vms .dsv .bkr and more'))),
+      h('p', { className: 'note alpha' }, h('b', {}, 'Alpha version. '), 'Results can be wrong. Always back up your saves before you convert them, with this and every later version.'),
       h('h2', {}, 'Move a save between consoles, flash carts and emulators'),
       h('p', { style: 'margin:8px auto 18px' }, 'The app reads what is really inside the file and only offers formats that system uses. Your file stays on this device, and the original is never changed.'),
       h('div', { className: 'bar center' }, h('button', { className: 'primary', onclick: () => $('file').click() }, 'Open save…'), h('button', { onclick: () => $('folder').click() }, 'Open folder…')),
-      h('p', { className: 'small dim', style: 'margin:14px auto 0' }, `3DS, Switch, Wii U, PS3, PS4, Vita and Xbox saves are folders. ${touch ? 'Open' : 'Drop'} the whole folder, or a zip of it. ${touch ? 'Open' : 'Drop'} several saves of one console to convert them together.`));
+      h('p', { className: 'small dim', style: 'margin:14px auto 0' }, `3DS, Switch, Wii U, PS3, PS4, Vita and Xbox saves are folders. ${touch ? 'Open' : 'Drop'} the whole folder, or a zip of it. ${touch ? 'Open' : 'Drop'} several saves of one console to convert them together.`),
+      updatesBox());
   }
   const sys = S.system && getSystem(S.system);
   const likely = [...new Set(S.found.candidates.map((c) => c.system))];
@@ -263,7 +311,7 @@ function convertView() {
       S.zip && select('zip', `File in this zip (${S.zip.list.length})`, S.zip.at, [{ value: -1, label: 'The whole zip, as one save folder' }, ...S.zip.list.map((f, i) => ({ value: i, label: f.name }))], (v) => pickZip(Number(v))),
       S.zip && !S.folder && S.zip.list.length > 1 && h('button', { id: 'zipall', onclick: async () => { if (!leaveOk()) return; try { const all = []; for (const f of S.zip.list) all.push({ name: f.name.split('/').pop(), bytes: await f.data() }); S.dirty = false; await openFiles(all); } catch (e) { toast(fail(e)); } } }, `Convert all ${S.zip.list.length} files…`),
       S.bytes && isRaState(S.bytes) && !S.found.candidates.length && note('This is a RetroArch save state, not a save. The app can take the battery save out of states from Gambatte, Snes9x, mGBA and VBA-Next only.'),
-      S.error && note(S.error, 'err'),
+      S.error && note(S.error, 'err'), /console keys/.test(S.error) && keysButton(),
       select('system', 'Console', S.system, sysChoices, pickSystem),
       sys && select('source', S.folder ? 'This folder is' : 'This file is', S.source, [...(S.source ? [] : [{ value: '', label: 'Choose the format…' }]), ...sys.formats.filter((f) => !f.writeOnly).map((f) => ({ value: f.id, label: f.name }))], async (v) => { if (leaveOk()) { S.source = v; await load(); } render(); }),
       inputsOf().map((i) => { const x = S.extras.find((e) => e.id === i.id) || S.extras.find((e) => !e.id && i.match.test(e.name)); return fileField(`in-${i.id}`, i.need ? i.label : `${i.label} (optional)`, i.hint, x, (name, bytes) => setExtra(i.id, name, bytes), i.text); }),
@@ -276,6 +324,7 @@ function targetPanel(sys) {
   if (!list.some((f) => f.id === S.target)) { S.target = (list.find((f) => f.id !== S.source) || list[0])?.id || ''; S.opts = {}; }
   let opts = []; let optError = '';
   try { opts = S.target ? optionsFor(S.system, S.target, S.parts) : []; } catch (e) { optError = fail(e); }
+  const group = sys.formats.find((f) => f.id === S.target)?.keys; const lacking = group && !hasKeys(group) ? KEY_GROUPS.find((g) => g.id === group) : null;
   opts.forEach((o) => { if (!(o.id in S.opts)) S.opts[o.id] = o.type === 'file' ? S.kept[o.id] ?? null : o.value; });
   const field = (o) => {
     if (o.type === 'file') return fileField(`opt-${o.id}`, o.label, o.hint, S.opts[o.id] ? { name: S.kept[`${o.id}Name`] || 'Added', bytes: S.opts[o.id] } : null, (name, bytes) => { S.opts[o.id] = bytes; S.kept[o.id] = bytes; S.kept[`${o.id}Name`] = name || (bytes ? 'Typed in' : ''); render(); }, o.text);
@@ -285,10 +334,10 @@ function targetPanel(sys) {
   return h('section', {}, h('h2', {}, 'Convert to'), h('p', { className: 'dim small' }, `Formats used on ${sys.name} that can hold this save.`),
     h('div', { className: 'list', role: 'radiogroup', 'aria-label': 'Target format' }, list.map((f) => h('button', { className: 'pick', role: 'radio', id: `t-${f.id}`, 'aria-checked': String(f.id === S.target), onclick: () => { S.target = f.id; S.opts = {}; render(`t-${f.id}`); } },
       h('b', {}, f.name), h('span', { className: 'ext' }, f.ext.slice(0, 3).map((e) => `.${e}`).join(' ') || 'no extension'), h('small', {}, f.id === S.source ? `Same format as this file. ${f.usedBy}` : f.usedBy)))),
-    optError && note(optError, 'err'),
+    optError && note(optError, 'err'), lacking && note(`This format needs the console keys for ${lacking.name}. SaveSwap does not come with them.`), lacking && keysButton(),
     h('div', { className: 'opts' }, opts.map(field)),
     h('div', { className: 'go' }, h('label', { className: 'f' }, h('span', {}, 'File name (match your game’s file name)'), h('input', { type: 'text', id: 'outname', value: S.outName, oninput: (e) => { S.outName = e.target.value; } })),
-      h('button', { className: 'primary', id: 'go', disabled: !S.target || !!optError, onclick: doConvert }, 'Convert and save')), lastResult());
+      h('button', { className: 'primary', id: 'go', disabled: !S.target || !!optError || !!lacking, onclick: doConvert }, 'Convert and save')), lastResult());
 }
 
 // ---------- editing helpers ----------
@@ -469,7 +518,7 @@ function editView() {
 
 // ---------- Format guide ----------
 function guideView() {
-  return h('div', { className: 'wide' }, h('h2', {}, 'Every format this app knows'),
+  return h('div', { className: 'wide' }, updatesBox(), keysBox(), h('h2', {}, 'Every format this app knows'),
     h('p', {}, 'Conversions only happen inside one console’s table, between formats that hold the same kind of save.'),
     h('p', {}, 'An extension does not say what is inside. RetroArch names nearly every save .srm, most other emulators use .sav, and both are usually the same raw data. The app checks size and contents instead.'),
     h('p', {}, 'Byte order matters for N64 SRAM and FlashRAM: cartridge dumps and most emulators store each group of 4 bytes in opposite order. EEPROM and Controller Pak saves are never swapped.'),
@@ -495,6 +544,7 @@ $('folder').addEventListener('change', (e) => guarded(async () => {
   if (list.reduce((n, f) => n + f.size, 0) > MAX) throw new SaveError('This folder holds more than 512 MB, which is too much for a save. Open just one game’s save folder.');
   await openFolder(list[0].webkitRelativePath.split('/')[0] || 'save', await Promise.all(list.map(async (f) => ({ name: f.webkitRelativePath || f.name, bytes: await readFile(f) }))));
 }));
+$('keyfile').addEventListener('change', (e) => guarded(async () => { const list = [...e.target.files]; e.target.value = ''; await addKeys(list); }));
 $('addfile').addEventListener('change', (e) => guarded(async () => { const list = [...e.target.files]; e.target.value = ''; const f = await readFiles(list); if (f.length) await addSaves(f); }));
 window.addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('over'); });
 window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('over'); });
@@ -510,4 +560,6 @@ const unbase = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 window.openSave = (name, b64) => guarded(async () => openFiles([await takeFile(new File([unbase(b64)], name))]));
 window.openSaveFolder = (name, files) => guarded(() => openFolder(name, files.map((f) => ({ name: f.name, bytes: unbase(f.data) }))));
 window.hasUnsavedEdits = () => S.dirty;
+window.checkUpdates = () => { S.view = 'guide'; return checkUpdates(false); };
 render();
+if (updater) askApp('state').then(({ check, auto }) => { U.check = check !== false; U.auto = auto !== false; render(); return checkUpdates(true); });

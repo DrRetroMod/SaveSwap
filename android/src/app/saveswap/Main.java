@@ -36,7 +36,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class Main extends Activity {
-    static final String PAGE = "https://saveswap.invalid/"; // never leaves the app: the one request is answered from the APK
+    static final String PAGE = "https://saveswap.invalid/"; // never leaves the app: the one request is answered by Update.page()
     static final int OPEN = 1, SAVE = 2, FOLDER = 3;
     static final long MAX = 64L << 20;
 
@@ -44,20 +44,23 @@ public class Main extends Activity {
     ValueCallback<Uri[]> chooser;
     int saveId; byte[] saveData;
     final List<String> names = new ArrayList<>(); final List<byte[]> datas = new ArrayList<>();
-    boolean ready; Intent first;
+    boolean ready; Intent first; Update update;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        update = new Update(this);
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.frame));
         web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true); // the page keeps console keys people add
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
+        web.getSettings().setBlockNetworkLoads(true); // the page itself never uses the internet
         web.addJavascriptInterface(new Bridge(), "Android");
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 try {
-                    if (r.getUrl().toString().equals(PAGE)) return new WebResourceResponse("text/html", "utf-8", getAssets().open("index.html"));
+                    if (r.getUrl().toString().equals(PAGE)) return new WebResourceResponse("text/html", "utf-8", new ByteArrayInputStream(update.page()));
                 } catch (IOException e) { /* answered as empty below */ }
                 return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", null, new ByteArrayInputStream(new byte[0]));
             }
@@ -94,6 +97,7 @@ public class Main extends Activity {
     boolean start(Intent i, int code) {
         try { startActivityForResult(i, code); return true; } catch (RuntimeException e) { say("This device has no file picker that can do this."); return false; }
     }
+    void restart() { ready = false; web.loadUrl(PAGE); }
     void say(String text) { new AlertDialog.Builder(this).setMessage(text).setPositiveButton("OK", null).show(); }
 
     /** What the page can call. These run on a background thread. */
@@ -109,11 +113,14 @@ public class Main extends Activity {
         @JavascriptInterface public void copy(String text) {
             runOnUiThread(() -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("SaveSwap", text)));
         }
+        @JavascriptInterface public void update(int id, String name) {
+            new Thread(() -> { String answer = JSONObject.quote(update.run(name)); runOnUiThread(() -> web.evaluateJavascript("androidAnswer(" + id + "," + answer + ")", null)); }).start();
+        }
         @JavascriptInterface public void pickFolder() { runOnUiThread(() -> start(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER)); }
         @JavascriptInterface public String names() { synchronized (names) { return new JSONArray(names).toString(); } }
         @JavascriptInterface public String data(int i) { synchronized (names) { return Base64.encodeToString(datas.get(i), Base64.NO_WRAP); } }
         @JavascriptInterface public void clear() { synchronized (names) { names.clear(); datas.clear(); } }
-        @JavascriptInterface public void ready() { runOnUiThread(() -> { ready = true; if (first != null) { receive(first); first = null; } }); }
+        @JavascriptInterface public void ready(boolean works) { runOnUiThread(() -> { if (!update.shown(works)) { web.loadUrl(PAGE); return; } ready = true; if (first != null) { receive(first); first = null; } }); }
     }
     void saved(boolean ok) { saveData = null; web.evaluateJavascript("androidSaved(" + saveId + "," + ok + ")", null); }
 

@@ -7,6 +7,8 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 app="$tmp/SaveSwap.app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$tmp/i.iconset"
 cp "dist/SaveSwap.html" "$app/Contents/Resources/index.html"
 cp mac/Info.plist "$app/Contents/Info.plist"
+version=$(node -p "require('./package.json').version"); code=$(node -p "'$version'.split('.').reduce((n, v) => n * 100 + +v, 0)")
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" -c "Set :CFBundleVersion $code" "$app/Contents/Info.plist"
 for a in arm64 x86_64; do swiftc -O -target $a-apple-macos13.0 mac/Main.swift -o "$tmp/$a"; done
 lipo -create "$tmp/arm64" "$tmp/x86_64" -output "$app/Contents/MacOS/SaveSwap"
 swiftc mac/icon.swift -o "$tmp/icon" && "$tmp/icon" "$tmp/icon.png"

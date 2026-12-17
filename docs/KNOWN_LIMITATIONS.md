@@ -39,7 +39,8 @@
 ## Protected saves
 
 - PS Vita, PS4 and Switch saves must be decrypted on the console first. PS5, Xbox One and newer are not supported.
-- PS3 and many PSP saves need the game’s key. No keys come with the app.
+- These need console keys, which do not come with the app: NES / Famicom “Wii Virtual Console”, SNES / Super Famicom “Wii Virtual Console”, Nintendo 64 “Wii Virtual Console”, Wii “Wii SD card save”, Master System / Game Gear “Wii Virtual Console”, Genesis / Mega Drive / 32X “Wii Virtual Console”, PlayStation “PSP / Vita virtual card”, PlayStation “PS3 single save”, PlayStation “PocketStation for PS Vita”, PlayStation 2 “PS3 single save”, PlayStation 2 “CodeBreaker”, PSP “Encrypted save (as on the console)”, PC Engine / TurboGrafx-16 “Wii Virtual Console”, PlayStation 3 “PS3 save (protected)”. Opening `.vmp` and `.psv` files works without. Add your own key file under Formats, Console keys.
+- PS3 and many PSP saves also need the game’s own key.
 
 ## Other
 

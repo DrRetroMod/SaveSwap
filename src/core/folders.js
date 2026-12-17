@@ -153,7 +153,7 @@ const find = (files, name) => files.find((f) => f.name.toUpperCase() === name)?.
 const ps3Info = (files, prefix) => { const sfo = find(files, 'PARAM.SFO'); return { dir: sfoText(sfo, 'SAVEDATA_DIRECTORY') || prefix.split('/').slice(-2)[0] || 'SAVE', title: [sfoText(sfo, 'TITLE'), sfoText(sfo, 'SUB_TITLE')].filter(Boolean).join(', ').replace(/\s+/g, ' ') }; };
 const ps3 = system('ps3', 'PlayStation 3', [
   folder({
-    id: 'console', name: 'PS3 save (protected)', usedBy: 'PS3 (PS3/SAVEDATA on a USB stick), Apollo Save Tool', kind: 'Console save', path: /(^|\/)PARAM\.PFD$/i, score: 96, inputs: [keyInput],
+    id: 'console', name: 'PS3 save (protected)', keys: 'ps3', usedBy: 'PS3 (PS3/SAVEDATA on a USB stick), Apollo Save Tool', kind: 'Console save', path: /(^|\/)PARAM\.PFD$/i, score: 96, inputs: [keyInput],
     async read(b, ctx = {}) {
       const r = await ps3Root(b); const raw = find(r.files, 'PARAM.PFD') || bad('This save has no PARAM.PFD, so it is not protected. Choose “RPCS3 save”.'); const pfd = pfdOpen(raw); const info = ps3Info(r.files, r.prefix); const id = info.dir.slice(0, 9);
       const locked = guarded(pfd).filter((e) => find(r.files, e.name.toUpperCase())?.length); const keys = ps3Keys(ctx.key, id); const used = {}; const tails = {}; const plain = new Map();

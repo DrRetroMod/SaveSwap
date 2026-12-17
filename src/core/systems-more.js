@@ -28,7 +28,7 @@ const sfoTitle = (s) => [psp.sfoText(s, 'TITLE'), psp.sfoText(s, 'SAVEDATA_TITLE
 const SFO_HINT = 'PARAM.SFO from the same save folder. It proves the key is right and is needed to encrypt again.';
 const pspSystem = simple('psp', 'PSP', { data: 'Game save data', sfo: 'PARAM.SFO' }, [
   {
-    id: 'enc', name: 'Encrypted save (as on the console)', ext: ['bin'], usedBy: 'PSP, PS Vita (PSP games and Adrenaline), PPSSPP', kind: 'Console save', carries: ['data'], detect: () => 0,
+    id: 'enc', name: 'Encrypted save (as on the console)', keys: 'psp', ext: ['bin'], usedBy: 'PSP, PS Vita (PSP games and Adrenaline), PPSSPP', kind: 'Console save', carries: ['data'], detect: () => 0,
     inputs: [{ id: 'sfo', label: 'PARAM.SFO', hint: SFO_HINT, match: /\.sfo$/i }, { id: 'key', label: 'Game key', text: true, hint: '16 bytes, from a key list or the SGKeyDumper homebrew. The oldest games need none.', match: /key.*\.(bin|key)$|gamekey/i }],
     read(b, ctx = {}) {
       if (psp.isSfo(b)) bad('This is PARAM.SFO. Open the save’s data file (often DATA.BIN) instead, and add PARAM.SFO next to it.');
@@ -53,7 +53,7 @@ const pspSystem = simple('psp', 'PSP', { data: 'Game save data', sfo: 'PARAM.SFO
 // ---------- Wii ----------
 const wii = simple('wii', 'Wii', { files: 'Save files' }, [
   {
-    id: 'databin', name: 'Wii SD card save', ext: ['bin'], usedBy: 'Wii (private/wii/title/…/data.bin), Dolphin import', kind: 'Console save', carries: ['files'], readOnly: 'A Wii only accepts saves signed by a Wii, so this app can only read these.', detect: (b) => (isWii(b) ? 70 : 0),
+    id: 'databin', name: 'Wii SD card save', keys: 'wii', ext: ['bin'], usedBy: 'Wii (private/wii/title/…/data.bin), Dolphin import', kind: 'Console save', carries: ['files'], readOnly: 'A Wii only accepts saves signed by a Wii, so this app can only read these.', detect: (b) => (isWii(b) ? 70 : 0),
     read(b) { const w = wiiRead(b); const files = w.files.filter((f) => f.data); return files.length ? { parts: { files: zipStore(files) }, notes: [`${w.title || w.game}: ${files.length} file${files.length === 1 ? '' : 's'} inside.`] } : bad('This Wii save is empty.'); },
   },
   { id: 'zip', name: 'Files inside, as a .zip', ext: ['zip'], usedBy: 'Dolphin (NAND folder title/…/data), save editors', kind: 'Emulator', carries: ['files'], writeOnly: 'Wii saves need a signature only a Wii can make, so these files cannot be packed again.', detect: () => 0, write: (p) => one(p.files) },

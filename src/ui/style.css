@@ -56,3 +56,5 @@ dialog{width:min(520px,92vw);max-height:88vh;overflow:auto;border:1px solid var(
 
 .bar.center{justify-content:center}
 .done{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-top:14px;overflow-wrap:anywhere}.done p{margin:6px 0}.done .bar{margin:10px 0 0}
+.updates{margin:26px auto 0;text-align:left}section.updates{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:12px 14px;max-width:560px}.updates .bar{margin-bottom:6px}.updates label{display:flex;gap:6px;align-items:baseline;margin-top:6px}.updates input{width:auto;flex:none}.wide .updates{margin:0 0 24px}p.updates{text-align:center}.wide p.updates{text-align:left}.updates a{color:var(--acc)}.note.alpha{margin:0 auto 22px;max-width:560px}
+#keys p{margin:6px 0}#keys ul{margin:0 0 10px;padding-left:20px}

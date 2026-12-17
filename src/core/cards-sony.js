@@ -1,4 +1,5 @@
 import { SaveError, aesBlock, ascii, concat, filled, hasAt, put16, put32, sha1, text, u16 } from './bytes.js';
+import { secret } from './keys.js';
 
 // ---------- PlayStation memory card: 16 blocks of 8 KB; block 0 holds 128-byte directory frames ----------
 export const PS1_SIZE = 131072;
@@ -69,15 +70,13 @@ export function ps1ToGme(card) {
 }
 
 // PSP .vmp / PS3 .psv signature. Algorithm documented by dots_tb's vita-mcr2vmp (psdevwiki: PS1 Savedata).
-const SONY_KEY = Uint8Array.of(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
-const SONY_IV = Uint8Array.of(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
 const SONY_SEED = Uint8Array.from({ length: 20 }, (_, i) => (i < 16 ? i : 0x10 + (i - 16)));
 export function sonySign(file, seedAt, sigAt) {
   const seed = file.slice(seedAt, seedAt + 20);
   const salt = filled(64);
-  salt.set(aesBlock(seed, SONY_KEY, true).map((v, i) => v ^ SONY_IV[i]), 0);
+  salt.set(aesBlock(seed, secret('ps1psv'), true).map((v, i) => v ^ secret('psviv')[i]), 0);
   const tail = filled(16, 0xff); tail.set(seed.slice(16));
-  salt.set(aesBlock(seed, SONY_KEY, false).map((v, i) => v ^ tail[i]), 16);
+  salt.set(aesBlock(seed, secret('ps1psv'), false).map((v, i) => v ^ tail[i]), 16);
   salt.fill(0, 20);
   const clean = file.slice(); clean.fill(0, sigAt, sigAt + 20);
   const inner = sha1(concat(salt.map((v) => v ^ 0x36), clean));

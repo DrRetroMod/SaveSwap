@@ -419,6 +419,25 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 | EEPROM | `.eep` | Cartridge dumpers | Cartridge EEPROM |
 | Flash | `.fla` | Cartridge dumpers | Cartridge flash |
 
+## Formats that need console keys
+
+- NES / Famicom: Wii Virtual Console
+- SNES / Super Famicom: Wii Virtual Console
+- Nintendo 64: Wii Virtual Console
+- Wii: Wii SD card save
+- Master System / Game Gear: Wii Virtual Console
+- Genesis / Mega Drive / 32X: Wii Virtual Console
+- PlayStation: PSP / Vita virtual card
+- PlayStation: PS3 single save
+- PlayStation: PocketStation for PS Vita
+- PlayStation 2: PS3 single save
+- PlayStation 2: CodeBreaker
+- PSP: Encrypted save (as on the console)
+- PC Engine / TurboGrafx-16: Wii Virtual Console
+- PlayStation 3: PS3 save (protected)
+
+These are locked or signed with keys that belong to the console's maker, or to CodeBreaker. SaveSwap does not include them. Add your own key file under Formats, Console keys. Opening `.vmp` and `.psv` files works without keys.
+
 ## Formats that need a second file
 
 | Format | Extra file | Why |
@@ -483,7 +502,7 @@ No converted file has been loaded on real hardware as part of this project.
 - [euan-forrester/save-file-converter](https://github.com/euan-forrester/save-file-converter): the most complete existing converter (GPL-3.0). Used for format facts and for checking results; none of its code or files are in this project.
 - [savefileconverter.com](https://savefileconverter.com) and [save-editor.com tools](https://www.save-editor.com/tools/): which formats and tools people need.
 - [sanni/cartreader](https://github.com/sanni/cartreader): what cartridge dumps look like for each console.
-- [ShendoXT/memcardrex](https://github.com/ShendoXT/memcardrex), [bucanero/psv-save-converter](https://github.com/bucanero/psv-save-converter), [Adubbz/mymcplusplus](https://github.com/Adubbz/mymcplusplus) and the public domain mymc: PlayStation and PlayStation 2 saves. The LZARI unpacker follows mymc.
+- [ShendoXT/memcardrex](https://github.com/ShendoXT/memcardrex), [bucanero/psv-save-converter](https://github.com/bucanero/psv-save-converter), [Adubbz/mymcplusplus](https://github.com/Adubbz/mymcplusplus) and the public domain mymc: PlayStation and PlayStation 2 saves. The LZARI unpacker is ported from mymc; the method is by Haruhiko Okumura.
 - [PPSSPP](https://github.com/hrydgard/ppsspp): PSP save encryption.
 - [Azahar](https://github.com/azahar-emu/azahar), [Cemu](https://github.com/cemu-project/Cemu), [Xenia Canary](https://github.com/xenia-canary/xenia-canary), [JKSV](https://github.com/J-D-K/JKSV), [SaveMii](https://github.com/Xpl0itU/savemii), [Checkpoint](https://github.com/BernardoGiordano/Checkpoint), [SaveState](https://github.com/Matteo842/SaveState) and [pfd_sfo_tools](https://github.com/bucanero/pfd_sfo_tools): folder layouts, Xbox disks and packages, and PS3 save protection.
 - [superctr/buram](https://github.com/superctr/buram): Sega CD backup RAM and its error correction.

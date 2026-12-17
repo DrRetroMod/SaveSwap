@@ -2,39 +2,29 @@
 // Algorithm facts from PPSSPP's documentation of the PSP's save encryption; own code.
 import { SaveError, filled, hasAt, put32, same, text, u16, u32 } from './bytes.js';
 import { aesCbc, aesCmac } from './codecs.js';
+import { secret } from './keys.js';
 
 const un = (s) => Uint8Array.from(s.match(/../g), (x) => parseInt(x, 16));
 const xor = (a, b) => a.map((v, i) => v ^ b[i]);
-const SLOT = Object.fromEntries(Object.entries({
-  3: '00000000000000000000000000000000',
-  4: '00000000000000000000000000000000',
-  12: '00000000000000000000000000000000',
-  14: '00000000000000000000000000000000',
-  16: '00000000000000000000000000000000',
-  18: '00000000000000000000000000000000',
-  83: '00000000000000000000000000000000',
-  87: '00000000000000000000000000000000',
-  100: '00000000000000000000000000000000',
-}).map(([k, v]) => [k, un(v)]));
 const ZERO = filled(16);
 // mode: 1 = oldest games (no game key), 3 = early firmware, 5 = later firmware
 const MODE = {
   1: { mac: 3, seed: 4, stream: 83 },
-  3: { mac: 12, seed: 14, stream: 87, after: un('00000000000000000000000000000000'), pre: un('00000000000000000000000000000000'), post: un('00000000000000000000000000000000') },
-  5: { mac: 16, seed: 18, stream: 100, after: un('00000000000000000000000000000000'), pre: un('00000000000000000000000000000000'), post: un('00000000000000000000000000000000') },
+  3: { mac: 12, seed: 14, stream: 87, own: true },
+  5: { mac: 16, seed: 18, stream: 100, own: true },
 };
 function mac(data, mode, key) {
-  const m = MODE[mode] || { mac: 16 }; const k = SLOT[m.mac]; let r = aesCmac(data, k);
-  if (m.after) r = xor(r, m.after);
+  const m = MODE[mode] || { mac: 16 }; const k = secret(`psp${m.mac}`); let r = aesCmac(data, k);
+  if (m.own) r = xor(r, secret(`psp${mode}after`));
   return key ? aesCbc(xor(r, key), k, ZERO, false) : r;
 }
 /** Turns plain data into encrypted data and back: both directions XOR with the same stream. */
 function scramble(data, iv, mode, key) {
   const m = MODE[mode]; let n = key ? xor(iv, key) : iv.slice();
-  if (m.pre) n = xor(n, m.pre); n = aesCbc(n, SLOT[m.seed], ZERO, true); if (m.post) n = xor(n, m.post);
+  if (m.own) n = xor(n, secret(`psp${mode}pre`)); n = aesCbc(n, secret(`psp${m.seed}`), ZERO, true); if (m.own) n = xor(n, secret(`psp${mode}post`));
   const size = Math.ceil(data.length / 16) * 16; const count = filled(size);
   for (let i = 0; i < size; i += 16) { count.set(n.slice(0, 12), i); put32(count, i + 12, i / 16 + 1, true); }
-  const s = aesCbc(count, SLOT[m.stream], ZERO, true); return data.map((v, i) => v ^ s[i]);
+  const s = aesCbc(count, secret(`psp${m.stream}`), ZERO, true); return data.map((v, i) => v ^ s[i]);
 }
 
 // ---------- PARAM.SFO ----------

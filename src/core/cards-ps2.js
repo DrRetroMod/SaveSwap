@@ -2,6 +2,7 @@
 // Layout facts: Ross Ridge's "PlayStation 2 Memory Card File System" and the public-domain mymc.
 import { SaveError, aesBlock, ascii, concat, crc32, filled, hasAt, inflate, put16, put32, sha1, text, u16, u32 } from './bytes.js';
 import { packLzari, unLzari } from './codecs.js';
+import { secret } from './keys.js';
 
 const CL = 1024; const ENT = 512; const END = 0xffffffff; const FREE = 0x7fffffff; const USED = 0x80000000;
 const DIR = 0x8427; const FILE = 0x8497;
@@ -156,11 +157,10 @@ export function maxWrite(e) {
   put32(h, 0x50, packed.length + 4, true); put32(h, 0x54, files.length, true); put32(h, 0x58, at, true); put32(h, 12, crc32(concat(h, packed)), true);
   return concat(h, packed);
 }
-const CBS_KEY = Uint8Array.from('00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'.match(/../g), (x) => parseInt(x, 16));
 export const isCbs = (b) => hasAt(b, 0, 'CFU\0');
 export async function cbsRead(b) {
   if (!isCbs(b)) throw new SaveError('This is not a CodeBreaker save.');
-  const body = b.slice(u32(b, 8, true)); const s = CBS_KEY.slice(); let j = 0;
+  const body = b.slice(u32(b, 8, true)); const s = secret('cbs').slice(); let j = 0;
   for (let k = 0; k < body.length; k += 1) { const i = (k + 1) & 255; j = (j + s[i]) & 255; [s[i], s[j]] = [s[j], s[i]]; body[k] ^= s[(s[i] + s[j]) & 255]; }
   const raw = await inflate(body); const files = []; let o = 0;
   while (o + 64 <= raw.length) {
@@ -183,11 +183,9 @@ export function spsRead(b) {
 }
 
 // PS3 .psv holding a PS2 save (type 2).
-const K2 = Uint8Array.of(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
-const V2 = Uint8Array.of(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
 export function psv2Sign(b) {
   const seed = filled(32); seed.set(b.slice(8, 28)); const salt = filled(64);
-  salt.set(aesBlock(seed.slice(0, 16), K2, true).map((v, i) => v ^ V2[i])); salt.set(aesBlock(seed.slice(16), K2, true).map((v, i) => v ^ seed[i]).slice(0, 4), 16);
+  salt.set(aesBlock(seed.slice(0, 16), secret('ps2psv'), true).map((v, i) => v ^ secret('psviv')[i])); salt.set(aesBlock(seed.slice(16), secret('ps2psv'), true).map((v, i) => v ^ seed[i]).slice(0, 4), 16);
   const clean = b.slice(); clean.fill(0, 0x1c, 0x30);
   return sha1(concat(salt.map((v) => v ^ 0x5c), sha1(concat(salt.map((v) => v ^ 0x36), clean))));
 }

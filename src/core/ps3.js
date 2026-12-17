@@ -1,22 +1,22 @@
 // PS3 save protection. PARAM.PFD lists the protected files, with a wrapped key and checksums for each.
 import { concat, filled, same, text, u32, put32 } from './bytes.js';
 import { aesCbc, aesEcb, hmacSha1 } from './codecs.js';
+import { secret } from './keys.js';
 import { bad } from './kit.js';
 import { parseKey } from './psp.js';
 
 const hexKey = (s) => Uint8Array.from(s.match(/../g), (v) => parseInt(v, 16));
-const WRAP = hexKey('00000000000000000000000000000000'); const KEYGEN = hexKey('0000000000000000000000000000000000000000'); const SFO_KEY = hexKey('0000000000000000000000000000000000000000');
 const big = (b, o) => u32(b, o) * 4294967296 + u32(b, o + 4);
 const isSfoName = (n) => n.toUpperCase() === 'PARAM.SFO';
 
 export const isPfd = (b) => b.length === 32768 && u32(b, 4) === 0x50464442;
 export function pfdOpen(file) {
   const version = u32(file, 12); if (!isPfd(file) || (version !== 3 && version !== 4)) bad('PARAM.PFD is damaged or not from a PS3 save.');
-  const b = file.slice(); b.set(aesCbc(b.slice(32, 96), WRAP, b.slice(16, 32), true), 32);
+  const b = file.slice(); b.set(aesCbc(b.slice(32, 96), secret('ps3wrap'), b.slice(16, 32), true), 32);
   const cap = big(b, 96); const reserved = big(b, 104); const used = big(b, 112); const table = 120 + cap * 8; const sigs = table + reserved * 272;
   if (!cap || used > reserved || sigs + cap * 20 > b.length) bad('PARAM.PFD is damaged.');
-  const secret = version === 4 ? hmacSha1(KEYGEN, b.slice(72, 92)) : b.slice(72, 92);
-  const pfd = { b, cap, reserved, table, sigs, secret, entries: Array.from({ length: used }, (_, i) => { const at = table + i * 272; return { at, name: text(b, at + 8, 65) }; }) };
+  const seal = version === 4 ? hmacSha1(secret('ps3gen'), b.slice(72, 92)) : b.slice(72, 92);
+  const pfd = { b, cap, reserved, table, sigs, secret: seal, entries: Array.from({ length: used }, (_, i) => { const at = table + i * 272; return { at, name: text(b, at + 8, 65) }; }) };
   if (!same(topHash(pfd), b.slice(52, 72))) bad('PARAM.PFD is damaged (its checksum does not match).');
   return pfd;
 }
@@ -29,7 +29,7 @@ function chainHash(p, slot) {
 export function pfdSeal(p) {
   for (let i = 0; i < p.cap; i += 1) p.b.set(chainHash(p, i), p.sigs + i * 20);
   p.b.set(hmacSha1(p.secret, p.b.slice(p.sigs, p.sigs + p.cap * 20)), 32); p.b.set(topHash(p), 52);
-  const out = p.b.slice(); out.set(aesCbc(out.slice(32, 96), WRAP, out.slice(16, 32), false), 32); return out;
+  const out = p.b.slice(); out.set(aesCbc(out.slice(32, 96), secret('ps3wrap'), out.slice(16, 32), false), 32); return out;
 }
 
 /** A game key (16 bytes, the "secure file ID") with four fixed bytes mixed in. */
@@ -44,7 +44,7 @@ export function ps3Keys(input, title) {
   return found.length ? found : bad(`This key list has no key for ${title || 'this game'}.`);
 }
 const hashOk = (p, e, key, file) => same(hmacSha1(key, file), p.b.slice(e.at + 144, e.at + 164));
-const fileKey = (p, e, key) => aesCbc(p.b.slice(e.at + 80, e.at + 144), WRAP, key.slice(0, 16), true).slice(0, 16);
+const fileKey = (p, e, key) => aesCbc(p.b.slice(e.at + 80, e.at + 144), secret('ps3wrap'), key.slice(0, 16), true).slice(0, 16);
 const counters = (n, key) => { const c = filled(n); for (let i = 0; i * 16 < n; i += 1) put32(c, i * 16 + 4, i); return aesEcb(c, key, false); };
 export function decryptFile(p, e, ids, file) {
   for (const id of ids) {
@@ -59,5 +59,5 @@ export function encryptFile(p, e, id, data, tail) {
   const file = aesEcb(d.map((v, i) => v ^ pad[i]), k, false); p.b.set(hmacSha1(key, file), e.at + 144); put32(p.b, e.at + 264, 0); put32(p.b, e.at + 268, data.length); return file;
 }
 /** True if PARAM.SFO is still the one the console signed. */
-export const sfoSigned = (p, sfo) => { const e = p.entries.find((x) => isSfoName(x.name)); return !!e && hashOk(p, e, SFO_KEY, sfo); };
+export const sfoSigned = (p, sfo) => { const e = p.entries.find((x) => isSfoName(x.name)); return !!e && hashOk(p, e, secret('ps3sfo'), sfo); };
 export const guarded = (p) => p.entries.filter((e) => !isSfoName(e.name));

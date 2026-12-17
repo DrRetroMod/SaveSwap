@@ -15,6 +15,7 @@ import * as p2 from './cards-ps2.js';
 import * as fc from './flashcart.js';
 import * as st from './states.js';
 import * as wii from './wii.js';
+import { hasKeys, secret } from './keys.js';
 import * as clk from './clocks.js';
 import { sha256, aesCbc, zipStore } from './codecs.js';
 import { K, bad, choice, entryChoice, needRom, nsoRaw, one, padded, pick, range, raw, retron5, romChoice, sizeChoice } from './kit.js';
@@ -24,7 +25,7 @@ import { FOLDERS, folderFiles, folderNames } from './folders.js';
 // ---------- NES / SNES ----------
 // Wii Virtual Console saves: the first letter of the game ID says which console the game is from.
 const wiiFormat = (letters, carries, parts) => ({
-  id: 'wii', name: 'Wii Virtual Console', ext: ['bin'], usedBy: 'Virtual Console games on Wii (data.bin on an SD card)', kind: 'Official service', carries, readOnly: 'A Wii only accepts saves signed by a Wii, so this app can only read these.',
+  id: 'wii', name: 'Wii Virtual Console', keys: 'wii', ext: ['bin'], usedBy: 'Virtual Console games on Wii (data.bin on an SD card)', kind: 'Official service', carries, readOnly: 'A Wii only accepts saves signed by a Wii, so this app can only read these.',
   detect: (b) => (wii.isWii(b) && letters.includes(wii.wiiGame(b)[0]) ? 99 : 0),
   read(b) { if (wii.isWii(b) && !letters.includes(wii.wiiGame(b)[0])) bad('This Wii save belongs to a game from another console.'); const w = wii.wiiVc(b); return { parts: parts(w.data, w), notes: [`Virtual Console game: ${w.title}`] }; },
 });
@@ -423,8 +424,6 @@ const psCard = (b) => (sony.isPs1Card(b) ? { parts: { card: b } } : bad('This is
 const isShortGme = (b) => hasAt(b, 0, '123-456-STD') && hasAt(b, 3904, 'MC') && b.length < 3904 + sony.PS1_SIZE;
 const ps1Name = (b, o) => text(b, o, 20);
 const ps1Single = (data) => (data.length && data.length % 8192 === 0 && hasAt(data, 0, 'SC') ? data : bad('The save data in this file is damaged.'));
-const MCX_KEY = Uint8Array.of(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
-const MCX_IV = Uint8Array.of(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
 const ps1 = {
   id: 'ps1', name: 'PlayStation', parts: { card: 'Memory card' },
   card: { part: 'card', list: sony.ps1List, build: sony.ps1Build }, deleted: sony.ps1Deleted,
@@ -433,8 +432,8 @@ const ps1 = {
     { id: 'gme', name: 'DexDrive', ext: ['gme'], usedBy: 'InterAct DexDrive, GameFAQs saves', kind: 'Memory card reader', carries: ['card'], detect: (b) => (b.length === 3904 + sony.PS1_SIZE || isShortGme(b) ? 95 : 0),
       read(b) { const r = psCard(resize(b.slice(3904), Math.max(sony.PS1_SIZE, b.length - 3904), 0)); return isShortGme(b) ? { ...r, notes: ['This DexDrive file was cut short after its last used block. The empty blocks were added back.'] } : r; }, write: (p) => one(sony.ps1ToGme(p.card)) },
     {
-      id: 'vmp', name: 'PSP / Vita virtual card', ext: ['vmp'], usedBy: 'PS1 Classics on PSP and PS Vita', kind: 'Official service', carries: ['card'], detect: (b) => (hasAt(b, 0, '\0PMV') ? 97 : 0),
-      read(b) { if (!hasAt(b, 0, '\0PMV')) bad('This is not a PSP memory card.'); return { ...psCard(b.slice(128)), notes: same(sony.sonySign(b, 12, 0x20), b.slice(0x20, 0x34)) ? [] : ['The signature in this file is wrong. The converted file will get a correct one.'] }; },
+      id: 'vmp', name: 'PSP / Vita virtual card', keys: 'psv', ext: ['vmp'], usedBy: 'PS1 Classics on PSP and PS Vita', kind: 'Official service', carries: ['card'], detect: (b) => (hasAt(b, 0, '\0PMV') ? 97 : 0),
+      read(b) { if (!hasAt(b, 0, '\0PMV')) bad('This is not a PSP memory card.'); return { ...psCard(b.slice(128)), notes: !hasKeys('psv') || same(sony.sonySign(b, 12, 0x20), b.slice(0x20, 0x34)) ? [] : ['The signature in this file is wrong. The converted file will get a correct one.'] }; },
       write: (p) => one(sony.ps1ToVmp(p.card)),
     },
     {
@@ -442,11 +441,11 @@ const ps1 = {
       write(p) { const h = filled(64); h.set(ascii('VgsM')); h[4] = 1; h[8] = 1; h[12] = 1; h[17] = 2; return one(concat(h, p.card)); },
     },
     {
-      id: 'psv', name: 'PS3 single save', ext: ['psv'], usedBy: 'PS3 USB export (PS3/EXPORT/PSV)', kind: 'Official service', carries: ['card'], detect: (b) => (hasAt(b, 0, '\0VSP') && b[0x3c] === 1 ? 97 : 0),
+      id: 'psv', name: 'PS3 single save', keys: 'psv', ext: ['psv'], usedBy: 'PS3 USB export (PS3/EXPORT/PSV)', kind: 'Official service', carries: ['card'], detect: (b) => (hasAt(b, 0, '\0VSP') && b[0x3c] === 1 ? 97 : 0),
       read(b) {
         if (!hasAt(b, 0, '\0VSP')) bad('This is not a PS3 .psv save.');
         if (b[0x3c] !== 1) bad('This .psv holds a PlayStation 2 save. Choose PlayStation 2 as the console.');
-        return { parts: { card: sony.ps1Build([{ name: ps1Name(b, 0x64), data: ps1Single(b.slice(0x84)) }]) }, notes: same(sony.sonySign(b, 8, 0x1c), b.slice(0x1c, 0x30)) ? [] : ['The signature in this file is wrong. The converted file will get a correct one.'] };
+        return { parts: { card: sony.ps1Build([{ name: ps1Name(b, 0x64), data: ps1Single(b.slice(0x84)) }]) }, notes: !hasKeys('psv') || same(sony.sonySign(b, 8, 0x1c), b.slice(0x1c, 0x30)) ? [] : ['The signature in this file is wrong. The converted file will get a correct one.'] };
       },
       options: (p) => [entryChoice(sony.ps1List(p.card))],
       write(p, o) { const e = pick(sony.ps1List(p.card), o); return { files: [{ bytes: sony.ps1ToPsv(e), name: sony.psvName(e.name), ext: 'PSV' }], notes: ['Keep this file name: the PS3 checks it.'] }; },
@@ -471,10 +470,10 @@ const ps1 = {
       options: (p) => [entryChoice(sony.ps1List(p.card))], write(p, o) { const e = pick(sony.ps1List(p.card), o); return { files: [{ bytes: e.data, name: e.name }], notes: ['Keep this file name: it holds the save’s ID.'] }; },
     },
     {
-      id: 'mcx', name: 'PocketStation for PS Vita', ext: ['mcx'], usedBy: 'PocketStation app on PS Vita', kind: 'Official service', carries: ['card'],
-      detect: (b) => (b.length === 0x200a0 && hasAt(aesCbc(b.slice(0, 0x90), MCX_KEY, MCX_IV, true), 0x80, 'MC') ? 98 : 0),
-      read(b) { if (b.length !== 0x200a0) bad('This is not a PocketStation card.'); const d = aesCbc(b, MCX_KEY, MCX_IV, true); return { ...psCard(d.slice(0x80, 0x20080)), notes: same(sha256(d.slice(0, 0x20080)), d.slice(0x20080)) ? [] : ['The checksum in this file is wrong. The converted file will get a correct one.'] }; },
-      write(p) { const d = concat(filled(0x80), p.card); return one(aesCbc(concat(d, sha256(d)), MCX_KEY, MCX_IV, false)); },
+      id: 'mcx', name: 'PocketStation for PS Vita', keys: 'mcx', ext: ['mcx'], usedBy: 'PocketStation app on PS Vita', kind: 'Official service', carries: ['card'],
+      detect: (b) => (b.length === 0x200a0 && (!hasKeys('mcx') || hasAt(aesCbc(b.slice(0, 0x90), secret('mcx'), secret('mcxiv'), true), 0x80, 'MC')) ? 98 : 0),
+      read(b) { if (b.length !== 0x200a0) bad('This is not a PocketStation card.'); const d = aesCbc(b, secret('mcx'), secret('mcxiv'), true); return { ...psCard(d.slice(0x80, 0x20080)), notes: same(sha256(d.slice(0, 0x20080)), d.slice(0x20080)) ? [] : ['The checksum in this file is wrong. The converted file will get a correct one.'] }; },
+      write(p) { const d = concat(filled(0x80), p.card); return one(aesCbc(concat(d, sha256(d)), secret('mcx'), secret('mcxiv'), false)); },
     },
   ],
 };
@@ -507,9 +506,9 @@ const ps2 = {
       write(p, o, name) { const list = p2.ps2List(p.card); const notes = ['Unzip it into PCSX2’s memory card folder, then choose the folder under Settings, Memory Cards.']; try { p2.ps2Build(list); } catch { notes.push('These saves need more than 8 MB. PCSX2 folder cards hold 8 MB at a time, so turn on its filter by game.'); } const top = (name || 'Mcd001').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/\.ps2$/i, ''); return one(zipStore(p2.ps2ToFolder(list).map((f) => ({ name: `${top}.ps2/${f.name}`, data: f.data }))), notes); },
     },
     { ...ps2Single('psu', 'EMS single save', ['psu'], 'uLaunchELF, wLaunchELF, EMS adapter, mymc, PCSX2', 'Memory card reader', p2.isPsu, p2.psuRead), write(p, o) { const e = pick(p2.ps2List(p.card), o); return { files: [{ bytes: p2.psuWrite(e), name: e.name }] }; } },
-    { ...ps2Single('psv', 'PS3 single save', ['psv'], 'PS3 USB export (PS3/EXPORT/PSV)', 'Official service', p2.isPsv2, p2.psv2Read), write(p, o) { const e = pick(p2.ps2List(p.card), o); return { files: [{ bytes: p2.psv2Write(e), name: sony.psvName(e.name), ext: 'PSV' }], notes: ['Keep this file name: the PS3 checks it.'] }; } },
+    { ...ps2Single('psv', 'PS3 single save', ['psv'], 'PS3 USB export (PS3/EXPORT/PSV)', 'Official service', p2.isPsv2, p2.psv2Read), keys: 'psv', write(p, o) { const e = pick(p2.ps2List(p.card), o); return { files: [{ bytes: p2.psv2Write(e), name: sony.psvName(e.name), ext: 'PSV' }], notes: ['Keep this file name: the PS3 checks it.'] }; } },
     { ...ps2Single('max', 'Action Replay Max', ['max', 'pws'], 'Action Replay Max, MAX Drive', 'Cheat device', p2.isMax, p2.maxRead), write(p, o) { const e = pick(p2.ps2List(p.card), o); return { files: [{ bytes: p2.maxWrite(e), name: e.name }], notes: ['This format keeps the files but not their dates or attributes.'] }; } },
-    { ...ps2Single('cbs', 'CodeBreaker', ['cbs'], 'CodeBreaker', 'Cheat device', p2.isCbs, p2.cbsRead), readOnly: PSU_HINT },
+    { ...ps2Single('cbs', 'CodeBreaker', ['cbs'], 'CodeBreaker', 'Cheat device', p2.isCbs, p2.cbsRead), keys: 'cbs', readOnly: PSU_HINT },
     { ...ps2Single('sps', 'SharkPort / X-Port', ['sps', 'xps'], 'SharkPort, X-Port', 'Cheat device', p2.isSps, p2.spsRead), readOnly: PSU_HINT },
   ],
 };
