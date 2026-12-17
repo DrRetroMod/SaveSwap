@@ -52,7 +52,7 @@ const CTR_SAVE = /^(?:.*\/)?(?:title\/)?(0004[0-9a-f]{4})\/([0-9a-f]{8})\/data\/
 const CHECKPOINT = /^(?:.*\/)?0x([0-9a-f]{5}) [^/]*\/[^/]+\//i; const ZEROS = '0'.repeat(32);
 const isExt = (p) => p[INFO]?.kind === 'extdata';
 const ctrBare = (b) => hasAt(b, 0x100, 'DISA') || hasAt(b, 0x100, 'DIFF');
-const n3ds = system('3ds', 'Nintendo 3DS', [
+const n3ds = system('3ds', 'Nintendo 3DS / 2DS', [
   folder({
     id: 'files', name: 'Save files (Checkpoint, JKSM)', usedBy: 'Checkpoint, JKSM, PKSM, save editors, and the folder Azahar and Citra open with “Open Save Data Location”', kind: 'Console save manager', path: CHECKPOINT, score: 70,
     async read(b) {
@@ -126,7 +126,7 @@ function wiiuFiles(p, o) {
 }
 const wiiuTree = (files) => files.map((f) => ({ name: f.name.replace(/^c\//, 'common/').replace(/^u\//, '80000001/'), data: f.data })).filter((f) => f.name !== 'savemiiMeta.json');
 const ids = (o) => [digits(o.high, 8, 'title ID').toLowerCase(), digits(o.low, 8, 'title ID').toLowerCase()];
-const wiiu = system('wiiu', 'Wii U', [
+const wiiu = system('wiiu', 'Nintendo Wii U', [
   folder({
     id: 'files', name: 'Save files (common and account folders)', usedBy: 'SaveMii slots, Loadiine, FTP copies, and the “user” folder inside Cemu’s “Save directory”', kind: 'Console save manager', path: /(^|\/)(common|8000000[0-9a-f])\/[^/]/i, score: 65,
     async read(b) { const i = inner(await open(b)); const t = /^(8000000[0-9a-f]|common|[cu])$/i.test(i.top || '') ? { files: i.files.map((f) => ({ name: `${i.top}/${f.name}`, data: f.data })), notes: [] } : i; return result(wiiuTree(t.files), {}, t.notes); },
@@ -151,7 +151,7 @@ const keyInput = { id: 'key', label: 'Game key', need: true, text: true, hint: P
 const ps3Root = async (b) => { const all = await open(b); return below(all, /^(?:.*\/)?(?=PARAM\.SFO$)/i, 'PS3 saves') || (all.some((f) => /^PARAM\.SFO$/i.test(f.name)) ? { prefix: '', files: all } : bad('A PS3 save folder always has a PARAM.SFO file. None was found here.')); };
 const find = (files, name) => files.find((f) => f.name.toUpperCase() === name)?.data;
 const ps3Info = (files, prefix) => { const sfo = find(files, 'PARAM.SFO'); return { dir: sfoText(sfo, 'SAVEDATA_DIRECTORY') || prefix.split('/').slice(-2)[0] || 'SAVE', title: [sfoText(sfo, 'TITLE'), sfoText(sfo, 'SUB_TITLE')].filter(Boolean).join(', ').replace(/\s+/g, ' ') }; };
-const ps3 = system('ps3', 'PlayStation 3', [
+const ps3 = system('ps3', 'Sony PlayStation 3', [
   folder({
     id: 'console', name: 'PS3 save (protected)', keys: 'ps3', usedBy: 'PS3 (PS3/SAVEDATA on a USB stick), Apollo Save Tool', kind: 'Console save', path: /(^|\/)PARAM\.PFD$/i, score: 96, inputs: [keyInput],
     async read(b, ctx = {}) {
@@ -194,7 +194,7 @@ const SERIAL = /^[A-Z]{4}\d{5}$/i; const serialIn = (list) => list.map((x) => x.
 const SAME_GAME = 'The game’s region and version should match. Start the game once and save first, and keep a copy of that save.';
 const VITA_LOCK = /(^|\/)sce_pfs\//i; const vitaRead = async (b) => { const r = await sceRead(b, 'PS Vita', VITA_LOCK); return result(r.files, { id: serialIn(r.at), dir: r.at.at(-1)?.replace(/^[A-Z]{4}\d{5}_/i, '') }, r.title ? [`Game: ${r.title}`] : []); };
 const vitaOptions = (p) => [textChoice('tid', 'Game ID', p[INFO]?.id || '', 'Nine characters, such as PCSE00120.')];
-const vita = system('vita', 'PS Vita', [
+const vita = system('vita', 'Sony PlayStation Vita', [
   folder({
     id: 'vita3k', name: 'Vita3K folders', usedBy: 'Vita3K (the “ux0” folder)', kind: 'Emulator', path: /(^|\/)user\/\d\d\/savedata\/[^/]+\/(?!sce_pfs)/i, score: 92, read: vitaRead, options: vitaOptions,
     write(p, o) { const id = product(o.tid || p[INFO]?.id, SERIAL, 'PCSE00120'); return pack(filesOf(p), `ux0/user/00/savedata/${id}/`, ['Copy the “ux0” folder over the one in Vita3K’s storage folder.', SAME_GAME]); },
@@ -207,7 +207,7 @@ const vita = system('vita', 'PS Vita', [
 const PS4_LOCK = /(^|\/)SAVEDATA\/[0-9a-f]{16}\/CUSA\d{5}\//i; const ps4Read = async (b) => { const r = await sceRead(b, 'PlayStation 4', PS4_LOCK); return result(r.files, { id: (r.sfo && sfoText(r.sfo, 'TITLE_ID')) || serialIn(r.at), dir: (r.sfo && sfoText(r.sfo, 'SAVEDATA_DIRECTORY')) || r.at.at(-1)?.replace(/^[0-9a-f]{8}_CUSA\d{5}_/i, '') }, r.title ? [`Game: ${r.title}`] : []); };
 const ps4Options = (p) => [textChoice('tid', 'Game ID', p[INFO]?.id || '', 'CUSA and five digits.'), textChoice('dir', 'Save folder name', p[INFO]?.dir || '', 'The name the game gives this save.')];
 const ps4Ids = (p, o) => ({ id: product(o.tid || p[INFO]?.id, SERIAL, 'CUSA00001'), dir: String(o.dir || p[INFO]?.dir || '').trim().replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^\.+$/, '') || bad('Type the name of the save folder.') });
-const ps4 = system('ps4', 'PlayStation 4', [
+const ps4 = system('ps4', 'Sony PlayStation 4', [
   folder({
     id: 'shadps4', name: 'shadPS4 folders', usedBy: 'shadPS4 (user/home/1000/savedata)', kind: 'Emulator', path: /(^|\/)savedata\/CUSA\d{5}\/[^/]+\/sce_sys\//i, score: 96, read: ps4Read, options: ps4Options,
     write(p, o) { const { id, dir } = ps4Ids(p, o); return pack(filesOf(p), `home/1000/savedata/${id}/${dir}/`, ['Copy the “home” folder over the one in shadPS4’s user folder. 1000 is its first user.', SAME_GAME]); },
@@ -221,7 +221,7 @@ const ps4 = system('ps4', 'PlayStation 4', [
 // ---------- original Xbox ----------
 const UDATA = /^(?:.*\/)?UDATA\/(?=[0-9a-f]{8}\/)/i; const TITLE = /^([0-9a-f]{8})\//i;
 const xbGames = (p) => { const g = new Map(); Object.keys(p).forEach((n) => { const m = n.match(TITLE); if (m && !g.has(m[1])) { const t = Object.keys(p).find((x) => x.toLowerCase() === `${m[1].toLowerCase()}/titlemeta.xbx`); g.set(m[1], t ? metaName(p[t], 'TitleName') : ''); } }); return [...g].map(([value, n]) => ({ value, label: n ? `${n} (${value})` : value })); };
-const xbox = system('xbox', 'Xbox', [
+const xbox = system('xbox', 'Microsoft Xbox', [
   folder({
     id: 'udata', name: 'UDATA folder', usedBy: 'Xbox hard disk and memory units (through a file manager or FTP), xemu, save collections', kind: 'Console save', path: /(^|\/)(UDATA\/[0-9a-f]{8}\/|[0-9a-f]{8}\/TitleMeta\.xbx$)/i, score: 92,
     async read(b) {
@@ -236,7 +236,7 @@ const xbox = system('xbox', 'Xbox', [
 
 // ---------- Xbox 360 ----------
 const XENIA = /^(?:.*\/)?(?:([0-9a-f]{16})\/)?([0-9a-f]{8})\/00000001\/([^/]+)\//i;
-const x360 = system('x360', 'Xbox 360', [
+const x360 = system('x360', 'Microsoft Xbox 360', [
   {
     id: 'con', name: 'Xbox 360 save package', ext: ['con', 'bin', 'xbsav'], usedBy: 'Xbox 360 (Content folder on a USB stick), Horizon, Modio', kind: 'Console save', carries: ['files'], readOnly: 'An Xbox 360 only accepts saves signed with a console’s private key, so this app can only read these.', detect: (b) => (isStfs(b) ? 96 : 0),
     read(b, ctx = {}) { const s = stfsRead(b); const title = hex(s.titleId).toUpperCase(); return result(s.files, { title, profile: hex(s.profile).toUpperCase(), save: ctx.file || ctx.name || 'save', head: s.head }, [`${s.game || `Title ${title}`}${s.title ? `: ${s.title}` : ''}.`, ...(s.type === 1 ? [] : ['This package is not marked as a save. It may be a profile or game content.'])]); },

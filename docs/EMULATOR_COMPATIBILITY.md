@@ -2,206 +2,206 @@
 
 Generated with `npm run docs` from the app’s own format list and `docs/evidence.mjs`. Do not edit by hand.
 
-215 entries. The layouts come from each emulator’s source code or from real files. **Converted files were not loaded in these emulators.** Programs that share a format share one entry in the app, so there are no duplicate converters.
+214 entries. The layouts come from each emulator’s source code or from real files. **Converted files were not loaded in these emulators.** Programs that share a format share one entry in the app, so there are no duplicate converters.
 
 | Program or device | Console | Format | Status | Testing |
 |---|---|---|---|---|
-| 4DO | 3DO | Console memory (NVRAM) | Read and write | Made-up saves only |
-| AetherSX2 | PlayStation 2 | Card image with ECC | Read and write | Made-up saves, real files |
+| 4DO | 3DO Interactive Multiplayer | Console memory (NVRAM) | Read and write | Made-up saves only |
+| AetherSX2 | Sony PlayStation 2 | Card image with ECC | Read and write | Made-up saves, real files |
 | All emulators (ares calls it .eeprom) | Nintendo 64 | EEPROM | Read and write | Made-up saves, real files |
-| ares | SNES / Super Famicom | Raw battery save | Read and write | Made-up saves only |
-| ares | SNES / Super Famicom | bsnes and ares clock file | Read and write | Made-up saves only |
-| ares | Game Boy / Game Boy Color | Raw battery save (no clock) | Read and write | Made-up saves only |
-| ares | Game Boy / Game Boy Color | ares clock file | Read and write | Made-up saves only |
-| ares | WonderSwan / Color | ares clock file | Read and write | Made-up saves only |
-| ares | Neo Geo Pocket / Color | Whole flash chip | Read and write | Made-up saves only |
-| ares (.ram / .eeprom) | WonderSwan / Color | Raw save | Read and write | Made-up saves only |
+| ares | Bandai WonderSwan / Color, Benesse Pocket Challenge V2 | ares clock file | Read and write | Made-up saves only |
+| ares | Nintendo Game Boy / Game Boy Color | Raw battery save (no clock) | Read and write | Made-up saves only |
+| ares | Nintendo Game Boy / Game Boy Color | ares clock file | Read and write | Made-up saves only |
+| ares | Nintendo Super NES (SNES) / Super Famicom | Raw battery save | Read and write | Made-up saves only |
+| ares | Nintendo Super NES (SNES) / Super Famicom | bsnes and ares clock file | Read and write | Made-up saves only |
+| ares | SNK Neo Geo Pocket / Color | Whole flash chip | Read and write | Made-up saves only |
+| ares (.ram / .eeprom) | Bandai WonderSwan / Color, Benesse Pocket Challenge V2 | Raw save | Read and write | Made-up saves only |
 | ares (.ram / .flash) | Nintendo 64 | SRAM, cartridge byte order | Read and write | Made-up saves, real files |
 | ares (.ram / .flash) | Nintendo 64 | FlashRAM, cartridge byte order | Read and write | Made-up saves, real files |
-| ares (.ram) | Genesis / Mega Drive / 32X | Raw save, 8-bit layout | Read and write | Made-up saves only |
-| Azahar | Nintendo 3DS | Azahar and Citra folders | Read and write | Made-up saves, real files |
-| Backups of the Memory Base 128 contents | PC Engine / TurboGrafx-16 | Memory Base 128 alone | Read and write | Made-up saves only |
-| BGB | Game Boy / Game Boy Color | Battery save + 48-byte clock | Read and write | Made-up saves only |
+| ares (.ram) | Sega Genesis / Mega Drive / 32X | Raw save, 8-bit layout | Read and write | Made-up saves only |
+| Azahar | Nintendo 3DS / 2DS | Azahar and Citra folders | Read and write | Made-up saves, real files |
+| Backups of the Memory Base 128 contents | NEC PC Engine / TurboGrafx-16, with CD | Memory Base 128 alone | Read and write | Made-up saves only |
+| BGB | Nintendo Game Boy / Game Boy Color | Battery save + 48-byte clock | Read and write | Made-up saves only |
 | BigPEmu | Atari Jaguar / Jaguar CD | Cartridge EEPROM | Read and write | Made-up saves only |
-| BlastEm (save.sram) | Genesis / Mega Drive / 32X | Raw save, 8-bit layout | Read and write | Made-up saves only |
-| blueMSX | MSX (PAC / FM-PAC) | PAC file with header | Read and write | Made-up saves only |
-| bsnes | SNES / Super Famicom | Raw battery save | Read and write | Made-up saves only |
-| bsnes | SNES / Super Famicom | bsnes and ares clock file | Read and write | Made-up saves only |
-| Cemu (the “mlc01” folder) | Wii U | Cemu folders | Read and write | Made-up saves only |
-| cheat makers | PSP | Decrypted save data | Read and write | Made-up saves, real files |
-| Citra | Nintendo 3DS | Azahar and Citra folders | Read and write | Made-up saves, real files |
+| BlastEm (save.sram) | Sega Genesis / Mega Drive / 32X | Raw save, 8-bit layout | Read and write | Made-up saves only |
+| blueMSX | MSX computers with PAC / FM-PAC | PAC file with header | Read and write | Made-up saves only |
+| bsnes | Nintendo Super NES (SNES) / Super Famicom | Raw battery save | Read and write | Made-up saves only |
+| bsnes | Nintendo Super NES (SNES) / Super Famicom | bsnes and ares clock file | Read and write | Made-up saves only |
+| Cemu (the “mlc01” folder) | Nintendo Wii U | Cemu folders | Read and write | Made-up saves only |
+| cheat makers | Sony PlayStation Portable (PSP) | Decrypted save data | Read and write | Made-up saves, real files |
+| Citra | Nintendo 3DS / 2DS | Azahar and Citra folders | Read and write | Made-up saves, real files |
 | Citron | Nintendo Switch | Eden, Citron and yuzu folders | Read and write | Made-up saves only |
-| Connectix Virtual Game Station | PlayStation | Connectix VGS | Read and write | Made-up saves only |
-| console dumps | Pokémon mini | EEPROM | Read and write | Made-up saves only |
-| console dumps | Saturn | Internal memory, raw | Read and write | Made-up saves, real files |
-| console dumps | Saturn | Backup cartridge, raw | Read and write | Made-up saves only |
-| console dumps | 3DO | Console memory (NVRAM) | Read and write | Made-up saves only |
+| Connectix Virtual Game Station | Sony PlayStation | Connectix VGS | Read and write | Made-up saves only |
+| console dumps | 3DO Interactive Multiplayer | Console memory (NVRAM) | Read and write | Made-up saves only |
+| console dumps | Nintendo Pokémon mini | EEPROM | Read and write | Made-up saves only |
+| console dumps | Sega Saturn | Internal memory, raw | Read and write | Made-up saves, real files |
+| console dumps | Sega Saturn | Backup cartridge, raw | Read and write | Made-up saves only |
 | Controller Pak dumpers | Nintendo 64 | Controller Pak | Read and write | Made-up saves, real files |
 | Delta | Nintendo 64 | SRAM, emulator byte order | Read and write | Made-up saves, real files |
 | Delta | Nintendo 64 | FlashRAM, emulator byte order | Read and write | Made-up saves, real files |
-| Delta | Game Boy Advance | Raw cartridge save | Read and write | Made-up saves only |
 | Delta | Nintendo DS | Raw save | Read and write | Made-up saves only |
+| Delta | Nintendo Game Boy Advance | Raw cartridge save | Read and write | Made-up saves only |
 | DeSmuME | Nintendo DS | DeSmuME | Read and write | Made-up saves only |
-| disk dumpers | Famicom Disk System | Disk image, no header | Read and write | Made-up saves only |
-| Dolphin (.raw / .gcp) | GameCube | Memory card image | Read and write | Made-up saves, real files |
-| Dolphin (GCI folder) | GameCube | GCI single save | Read and write | Made-up saves, real files |
-| Dolphin (NAND folder title/…/data) | Wii | Files inside, as a .zip | Write only | Made-up saves only |
+| disk dumpers | Nintendo Famicom Disk System | Disk image, no header | Read and write | Made-up saves only |
+| Dolphin (.raw / .gcp) | Nintendo GameCube | Memory card image | Read and write | Made-up saves, real files |
+| Dolphin (GCI folder) | Nintendo GameCube | GCI single save | Read and write | Made-up saves, real files |
+| Dolphin (NAND folder title/…/data) | Nintendo Wii | Files inside, as a .zip | Write only | Made-up saves only |
 | DraStic | Nintendo DS | Raw save | Read and write | Made-up saves only |
-| DuckStation | PlayStation | Memory card image | Read and write | Made-up saves, real files |
-| Dumps of one memory | PC-FX | Internal memory only | Read and write | Made-up saves only |
-| Dumps of one memory | PC-FX | FX-BMP cartridge only | Read and write | Made-up saves only |
+| DuckStation | Sony PlayStation | Memory card image | Read and write | Made-up saves, real files |
+| Dumps of one memory | NEC PC-FX | Internal memory only | Read and write | Made-up saves only |
+| Dumps of one memory | NEC PC-FX | FX-BMP cartridge only | Read and write | Made-up saves only |
 | Eden | Nintendo Switch | Eden, Citron and yuzu folders | Read and write | Made-up saves only |
 | emulators | Casio Loopy | Raw save | Read and write | Made-up saves only |
-| Emulicious | Master System / Game Gear | Raw battery save | Read and write | Made-up saves only |
-| ePSXe | PlayStation | Memory card image | Read and write | Made-up saves, real files |
-| EZ-Flash | Game Boy Advance | Raw cartridge save | Read and write | Made-up saves only |
-| FCEUX | NES / Famicom | Raw battery save | Read and write | Made-up saves only |
-| FCEUX | Famicom Disk System | Disk image with fwNES header | Read and write | Made-up saves only |
-| FDSStick | Famicom Disk System | Disk image, no header | Read and write | Made-up saves only |
-| FinalBurn Neo | Neo Geo (MVS, AES, CD) | Memory card | Read and write | Made-up saves only |
-| FinalBurn Neo | Neo Geo (MVS, AES, CD) | FinalBurn Neo cabinet memory | Read and write | Made-up saves only |
-| FinalBurn Neo | Neo Geo (MVS, AES, CD) | FinalBurn Neo memory card | Read only | Made-up saves only |
-| FlashGBX | Game Boy / Game Boy Color | Battery save + 48-byte clock | Read and write | Made-up saves only |
-| Flycast | Dreamcast | VMU image | Read and write | Made-up saves, real files |
-| for Bandai games with an EEPROM chip | NES / Famicom | Cartridge EEPROM | Read and write | Made-up saves only |
-| for games with a HuC-3 or TAMA5 clock | Game Boy / Game Boy Color | Battery save + other clock data | Read and write | Made-up saves only |
-| Gambatte | Game Boy / Game Boy Color | Raw battery save (no clock) | Read and write | Made-up saves only |
-| Gambatte | Game Boy / Game Boy Color | Save state | Read only | Made-up saves, real files |
-| GCMM | GameCube | Memory card image | Read and write | Made-up saves, real files |
-| GCMM | GameCube | GCI single save | Read and write | Made-up saves, real files |
+| Emulicious | Sega Master System / Game Gear | Raw battery save | Read and write | Made-up saves only |
+| ePSXe | Sony PlayStation | Memory card image | Read and write | Made-up saves, real files |
+| EZ-Flash | Nintendo Game Boy Advance | Raw cartridge save | Read and write | Made-up saves only |
+| FCEUX | Nintendo Entertainment System (NES) / Famicom | Raw battery save | Read and write | Made-up saves only |
+| FCEUX | Nintendo Famicom Disk System | Disk image with fwNES header | Read and write | Made-up saves only |
+| FDSStick | Nintendo Famicom Disk System | Disk image, no header | Read and write | Made-up saves only |
+| FinalBurn Neo | SNK Neo Geo (AES, CD, MVS) | Memory card | Read and write | Made-up saves only |
+| FinalBurn Neo | SNK Neo Geo (AES, CD, MVS) | FinalBurn Neo cabinet memory | Read and write | Made-up saves only |
+| FinalBurn Neo | SNK Neo Geo (AES, CD, MVS) | FinalBurn Neo memory card | Read only | Made-up saves only |
+| FlashGBX | Nintendo Game Boy / Game Boy Color | Battery save + 48-byte clock | Read and write | Made-up saves only |
+| Flycast | Sega Dreamcast | VMU image | Read and write | Made-up saves, real files |
+| for Bandai games with an EEPROM chip | Nintendo Entertainment System (NES) / Famicom | Cartridge EEPROM | Read and write | Made-up saves only |
+| for games with a HuC-3 or TAMA5 clock | Nintendo Game Boy / Game Boy Color | Battery save + other clock data | Read and write | Made-up saves only |
+| Gambatte | Nintendo Game Boy / Game Boy Color | Raw battery save (no clock) | Read and write | Made-up saves only |
+| Gambatte | Nintendo Game Boy / Game Boy Color | Save state | Read only | Made-up saves, real files |
+| GCMM | Nintendo GameCube | Memory card image | Read and write | Made-up saves, real files |
+| GCMM | Nintendo GameCube | GCI single save | Read and write | Made-up saves, real files |
 | Gopher64 | Nintendo 64 | SRAM, cartridge byte order | Read and write | Made-up saves, real files |
 | Gopher64 | Nintendo 64 | FlashRAM, cartridge byte order | Read and write | Made-up saves, real files |
 | Jaguar GameDrive | Atari Jaguar / Jaguar CD | Cartridge EEPROM | Read and write | Made-up saves only |
-| Kega Fusion | Genesis / Mega Drive / 32X | Raw save, 16-bit layout | Read and write | Made-up saves only |
-| Kega Fusion | Sega CD / Mega CD | Internal memory | Read and write | Made-up saves, real files |
-| Kronos | Saturn | Internal memory, 16-bit layout | Read and write | Made-up saves, real files |
-| Kronos | Saturn | Backup cartridge, 16-bit layout | Read and write | Made-up saves only |
-| Lime3DS (the “sdmc” folder) | Nintendo 3DS | Azahar and Citra folders | Read and write | Made-up saves, real files |
+| Kega Fusion | Sega CD / Mega-CD | Internal memory | Read and write | Made-up saves, real files |
+| Kega Fusion | Sega Genesis / Mega Drive / 32X | Raw save, 16-bit layout | Read and write | Made-up saves only |
+| Kronos | Sega Saturn | Internal memory, 16-bit layout | Read and write | Made-up saves, real files |
+| Kronos | Sega Saturn | Backup cartridge, 16-bit layout | Read and write | Made-up saves only |
+| Lime3DS (the “sdmc” folder) | Nintendo 3DS / 2DS | Azahar and Citra folders | Read and write | Made-up saves, real files |
 | M64Plus FZ | Nintendo 64 | SRAM, emulator byte order | Read and write | Made-up saves, real files |
 | M64Plus FZ | Nintendo 64 | FlashRAM, emulator byte order | Read and write | Made-up saves, real files |
-| MAME | Neo Geo (MVS, AES, CD) | Memory card | Read and write | Made-up saves only |
-| MAME (nvram folder, file “saveram”) | Neo Geo (MVS, AES, CD) | MVS cabinet memory, swapped bytes | Read and write | Made-up saves only |
-| MAME (nvram folder, file “saveram”) | Neo Geo (MVS, AES, CD) | Neo Geo CD memory | Read and write | Made-up saves only |
+| MAME | SNK Neo Geo (AES, CD, MVS) | Memory card | Read and write | Made-up saves only |
+| MAME (nvram folder, file “saveram”) | SNK Neo Geo (AES, CD, MVS) | MVS cabinet memory, swapped bytes | Read and write | Made-up saves only |
+| MAME (nvram folder, file “saveram”) | SNK Neo Geo (AES, CD, MVS) | Neo Geo CD memory | Read and write | Made-up saves only |
 | ManicEmu | Nintendo 64 | RetroArch combined save | Read and write | Made-up saves only |
-| Many emulators | Famicom Disk System | Disk image, no header | Read and write | Made-up saves only |
-| Mednafen | Virtual Boy | Raw battery save | Read and write | Made-up saves only |
-| Mednafen | Saturn | Internal memory, raw | Read and write | Made-up saves, real files |
-| Mednafen | PC Engine / TurboGrafx-16 | Backup RAM (2 KB) | Read and write | Made-up saves only |
-| Mednafen | PC-FX | Internal memory + cartridge | Read and write | Made-up saves only |
-| Mednafen | WonderSwan / Color | Raw save | Read and write | Made-up saves only |
-| Mednafen (.flash) | Neo Geo Pocket / Color | Changed flash blocks | Read and write | Made-up saves only |
-| Mednafen (standalone) | Saturn | Backup cartridge, gzip | Read and write | Made-up saves only |
-| Meka | Master System / Game Gear | Raw battery save | Read and write | Made-up saves only |
+| Many emulators | Nintendo Famicom Disk System | Disk image, no header | Read and write | Made-up saves only |
+| Mednafen | Bandai WonderSwan / Color, Benesse Pocket Challenge V2 | Raw save | Read and write | Made-up saves only |
+| Mednafen | NEC PC Engine / TurboGrafx-16, with CD | Backup RAM (2 KB) | Read and write | Made-up saves only |
+| Mednafen | NEC PC-FX | Internal memory + cartridge | Read and write | Made-up saves only |
+| Mednafen | Nintendo Virtual Boy | Raw battery save | Read and write | Made-up saves only |
+| Mednafen | Sega Saturn | Internal memory, raw | Read and write | Made-up saves, real files |
+| Mednafen (.flash) | SNK Neo Geo Pocket / Color | Changed flash blocks | Read and write | Made-up saves only |
+| Mednafen (standalone) | Sega Saturn | Backup cartridge, gzip | Read and write | Made-up saves only |
+| Meka | Sega Master System / Game Gear | Raw battery save | Read and write | Made-up saves only |
 | melonDS | Nintendo DS | Raw save | Read and write | Made-up saves only |
-| MemCard PRO (.mcd) | PlayStation | Memory card image | Read and write | Made-up saves, real files |
-| MemCard PRO GC | GameCube | Memory card image | Read and write | Made-up saves, real files |
-| MemcardRex | PlayStation | MCS single save | Read and write | Made-up saves only |
-| MemcardRex | PlayStation | Raw single save (no extension) | Read and write | Made-up saves only |
-| Memory dumps | MSX (PAC / FM-PAC) | Raw PAC memory | Read and write | Made-up saves only |
-| Mesen | NES / Famicom | Raw battery save | Read and write | Made-up saves only |
-| Mesen | Famicom Disk System | Disk image with fwNES header | Read and write | Made-up saves only |
-| Mesen | Game Boy / Game Boy Color | Raw battery save (no clock) | Read and write | Made-up saves only |
-| Mesen | Game Boy / Game Boy Color | Mesen clock file | Read and write | Made-up saves only |
-| Mesen | Game Boy Advance | Mesen clock file | Read and write | Made-up saves only |
-| Mesen (.eeprom) | NES / Famicom | Cartridge EEPROM | Read and write | Made-up saves only |
-| Mesen (.ips) | Famicom Disk System | Disk changes, as an IPS patch | Read and write | Made-up saves only |
-| mGBA | Game Boy / Game Boy Color | Battery save + 48-byte clock | Read and write | Made-up saves only |
-| mGBA | Game Boy Advance | Save state | Read only | Made-up saves, real files |
-| mGBA (games with a clock) | Game Boy Advance | mGBA save + clock | Read and write | Made-up saves only |
-| mGBA and FlashGBX | Game Boy / Game Boy Color | Battery save + other clock data | Read and write | Made-up saves only |
-| MiSTer | SNES / Super Famicom | Raw battery save | Read and write | Made-up saves only |
+| MemCard PRO (.mcd) | Sony PlayStation | Memory card image | Read and write | Made-up saves, real files |
+| MemCard PRO GC | Nintendo GameCube | Memory card image | Read and write | Made-up saves, real files |
+| MemcardRex | Sony PlayStation | MCS single save | Read and write | Made-up saves only |
+| MemcardRex | Sony PlayStation | Raw single save (no extension) | Read and write | Made-up saves only |
+| Memory dumps | MSX computers with PAC / FM-PAC | Raw PAC memory | Read and write | Made-up saves only |
+| Mesen | Nintendo Entertainment System (NES) / Famicom | Raw battery save | Read and write | Made-up saves only |
+| Mesen | Nintendo Famicom Disk System | Disk image with fwNES header | Read and write | Made-up saves only |
+| Mesen | Nintendo Game Boy / Game Boy Color | Raw battery save (no clock) | Read and write | Made-up saves only |
+| Mesen | Nintendo Game Boy / Game Boy Color | Mesen clock file | Read and write | Made-up saves only |
+| Mesen | Nintendo Game Boy Advance | Mesen clock file | Read and write | Made-up saves only |
+| Mesen (.eeprom) | Nintendo Entertainment System (NES) / Famicom | Cartridge EEPROM | Read and write | Made-up saves only |
+| Mesen (.ips) | Nintendo Famicom Disk System | Disk changes, as an IPS patch | Read and write | Made-up saves only |
+| mGBA | Nintendo Game Boy / Game Boy Color | Battery save + 48-byte clock | Read and write | Made-up saves only |
+| mGBA | Nintendo Game Boy Advance | Save state | Read only | Made-up saves, real files |
+| mGBA (games with a clock) | Nintendo Game Boy Advance | mGBA save + clock | Read and write | Made-up saves only |
+| mGBA and FlashGBX | Nintendo Game Boy / Game Boy Color | Battery save + other clock data | Read and write | Made-up saves only |
+| MiSTer | NEC PC Engine / TurboGrafx-16, with CD | Backup RAM (2 KB) | Read and write | Made-up saves only |
 | MiSTer | Nintendo 64 | EEPROM | Read and write | Made-up saves, real files |
 | MiSTer | Nintendo 64 | SRAM, emulator byte order | Read and write | Made-up saves, real files |
 | MiSTer | Nintendo 64 | FlashRAM, emulator byte order | Read and write | Made-up saves, real files |
-| MiSTer | Game Boy / Game Boy Color | Raw battery save (no clock) | Read and write | Made-up saves only |
-| MiSTer | PC Engine / TurboGrafx-16 | Backup RAM (2 KB) | Read and write | Made-up saves only |
-| MiSTer (.mcd) | PlayStation | Memory card image | Read and write | Made-up saves, real files |
+| MiSTer | Nintendo Game Boy / Game Boy Color | Raw battery save (no clock) | Read and write | Made-up saves only |
+| MiSTer | Nintendo Super NES (SNES) / Super Famicom | Raw battery save | Read and write | Made-up saves only |
+| MiSTer (.mcd) | Sony PlayStation | Memory card image | Read and write | Made-up saves, real files |
 | Mupen64Plus | Nintendo 64 | SRAM, emulator byte order | Read and write | Made-up saves, real files |
 | Mupen64Plus | Nintendo 64 | FlashRAM, emulator byte order | Read and write | Made-up saves, real files |
 | Mupen64Plus (standalone) | Nintendo 64 | Four Controller Paks in one file | Read and write | Made-up saves only |
-| NeoPop | Neo Geo Pocket / Color | Changed flash blocks | Read and write | Made-up saves only |
-| Nestopia | NES / Famicom | Raw battery save | Read and write | Made-up saves only |
-| Nestopia | Famicom Disk System | Disk image with fwNES header | Read and write | Made-up saves only |
-| Nestopia | Famicom Disk System | Disk changes, as a UPS patch | Read and write | Made-up saves only |
-| Nintendont | GameCube | Memory card image | Read and write | Made-up saves, real files |
+| NeoPop | SNK Neo Geo Pocket / Color | Changed flash blocks | Read and write | Made-up saves only |
+| Nestopia | Nintendo Entertainment System (NES) / Famicom | Raw battery save | Read and write | Made-up saves only |
+| Nestopia | Nintendo Famicom Disk System | Disk image with fwNES header | Read and write | Made-up saves only |
+| Nestopia | Nintendo Famicom Disk System | Disk changes, as a UPS patch | Read and write | Made-up saves only |
+| Nintendont | Nintendo GameCube | Memory card image | Read and write | Made-up saves, real files |
 | No$GBA (its own save format) | Nintendo DS | No$GBA | Read only | Made-up saves only |
-| No$GBA (raw) | Game Boy Advance | Raw cartridge save | Read and write | Made-up saves only |
 | No$GBA (raw) | Nintendo DS | Raw save | Read and write | Made-up saves only |
-| Old RetroArch VBA-Next saves (136 KB) | Game Boy Advance | Old VBA-Next / gpSP combined save | Read only | Made-up saves only |
-| Older VisualBoyAdvance builds | Game Boy / Game Boy Color | Battery save + 44-byte clock | Read and write | Made-up saves only |
+| No$GBA (raw) | Nintendo Game Boy Advance | Raw cartridge save | Read and write | Made-up saves only |
+| Old RetroArch VBA-Next saves (136 KB) | Nintendo Game Boy Advance | Old VBA-Next / gpSP combined save | Read only | Made-up saves only |
+| Older VisualBoyAdvance builds | Nintendo Game Boy / Game Boy Color | Battery save + 44-byte clock | Read and write | Made-up saves only |
 | OpenEmu | Nintendo 64 | SRAM, emulator byte order | Read and write | Made-up saves, real files |
 | OpenEmu | Nintendo 64 | FlashRAM, emulator byte order | Read and write | Made-up saves, real files |
-| openMSX | MSX (PAC / FM-PAC) | PAC file with header | Read and write | Made-up saves only |
-| PCSX | PlayStation | Memory card image | Read and write | Made-up saves, real files |
-| PCSX2 | PlayStation 2 | Card image with ECC | Read and write | Made-up saves, real files |
-| PCSX2 (folder memory cards, such as Mcd001.ps2) | PlayStation 2 | PCSX2 folder memory card | Read and write | Made-up saves only |
-| PokeMini | Pokémon mini | EEPROM | Read and write | Made-up saves only |
-| PPSSPP with save encryption turned off | PSP | Decrypted save data | Read and write | Made-up saves, real files |
+| openMSX | MSX computers with PAC / FM-PAC | PAC file with header | Read and write | Made-up saves only |
+| PCSX | Sony PlayStation | Memory card image | Read and write | Made-up saves, real files |
+| PCSX2 | Sony PlayStation 2 | Card image with ECC | Read and write | Made-up saves, real files |
+| PCSX2 (folder memory cards, such as Mcd001.ps2) | Sony PlayStation 2 | PCSX2 folder memory card | Read and write | Made-up saves only |
+| PokeMini | Nintendo Pokémon mini | EEPROM | Read and write | Made-up saves only |
+| PPSSPP with save encryption turned off | Sony PlayStation Portable (PSP) | Decrypted save data | Read and write | Made-up saves, real files |
 | Project64 | Nintendo 64 | SRAM, emulator byte order | Read and write | Made-up saves, real files |
 | Project64 | Nintendo 64 | FlashRAM, emulator byte order | Read and write | Made-up saves, real files |
 | Project64 | Nintendo 64 | Controller Pak | Read and write | Made-up saves, real files |
-| PS1 saves copied from a memory card | PlayStation | Raw single save (no extension) | Read and write | Made-up saves only |
-| PS3 internal (.vm1) | PlayStation | Memory card image | Read and write | Made-up saves, real files |
-| PSXGameEdit | PlayStation | MCS single save | Read and write | Made-up saves only |
-| RACE | Neo Geo Pocket / Color | Changed flash blocks for RACE | Read and write | Made-up saves only |
-| raw copies of a Wii U’s storage | Wii U | Cemu folders | Read and write | Made-up saves only |
-| redream | Dreamcast | VMU image | Read and write | Made-up saves, real files |
-| RetroArch | SNES / Super Famicom | Raw battery save | Read and write | Made-up saves only |
-| RetroArch | Game Boy / Game Boy Color | Raw battery save (no clock) | Read and write | Made-up saves only |
-| RetroArch | Game Boy Advance | Raw cartridge save | Read and write | Made-up saves only |
-| RetroArch | Master System / Game Gear | Raw battery save | Read and write | Made-up saves only |
-| RetroArch (.srm) | NES / Famicom | Raw battery save | Read and write | Made-up saves only |
-| RetroArch (.srm) | PlayStation | Memory card image | Read and write | Made-up saves, real files |
-| RetroArch (Genesis Plus GX, PicoDrive) | Genesis / Mega Drive / 32X | Raw save, 16-bit layout | Read and write | Made-up saves only |
-| RetroArch Beetle NeoPop | Neo Geo Pocket / Color | Changed flash blocks | Read and write | Made-up saves only |
-| RetroArch Beetle PC-FX | PC-FX | Internal memory + cartridge | Read and write | Made-up saves only |
-| RetroArch Beetle PCE | PC Engine / TurboGrafx-16 | Backup RAM (2 KB) | Read and write | Made-up saves only |
-| RetroArch Beetle Saturn | Saturn | Internal memory, raw | Read and write | Made-up saves, real files |
-| RetroArch Beetle Saturn | Saturn | Backup cartridge, raw | Read and write | Made-up saves only |
-| RetroArch Beetle VB | Virtual Boy | Raw battery save | Read and write | Made-up saves only |
-| RetroArch Beetle WonderSwan | WonderSwan / Color | Raw save | Read and write | Made-up saves only |
+| PS1 saves copied from a memory card | Sony PlayStation | Raw single save (no extension) | Read and write | Made-up saves only |
+| PS3 internal (.vm1) | Sony PlayStation | Memory card image | Read and write | Made-up saves, real files |
+| PSXGameEdit | Sony PlayStation | MCS single save | Read and write | Made-up saves only |
+| RACE | SNK Neo Geo Pocket / Color | Changed flash blocks for RACE | Read and write | Made-up saves only |
+| raw copies of a Wii U’s storage | Nintendo Wii U | Cemu folders | Read and write | Made-up saves only |
+| redream | Sega Dreamcast | VMU image | Read and write | Made-up saves, real files |
+| RetroArch | Nintendo Game Boy / Game Boy Color | Raw battery save (no clock) | Read and write | Made-up saves only |
+| RetroArch | Nintendo Game Boy Advance | Raw cartridge save | Read and write | Made-up saves only |
+| RetroArch | Nintendo Super NES (SNES) / Super Famicom | Raw battery save | Read and write | Made-up saves only |
+| RetroArch | Sega Master System / Game Gear | Raw battery save | Read and write | Made-up saves only |
+| RetroArch (.srm) | Nintendo Entertainment System (NES) / Famicom | Raw battery save | Read and write | Made-up saves only |
+| RetroArch (.srm) | Sony PlayStation | Memory card image | Read and write | Made-up saves, real files |
+| RetroArch (Genesis Plus GX, PicoDrive) | Sega Genesis / Mega Drive / 32X | Raw save, 16-bit layout | Read and write | Made-up saves only |
+| RetroArch Beetle NeoPop | SNK Neo Geo Pocket / Color | Changed flash blocks | Read and write | Made-up saves only |
+| RetroArch Beetle PC-FX | NEC PC-FX | Internal memory + cartridge | Read and write | Made-up saves only |
+| RetroArch Beetle PCE | NEC PC Engine / TurboGrafx-16, with CD | Backup RAM (2 KB) | Read and write | Made-up saves only |
+| RetroArch Beetle Saturn | Sega Saturn | Internal memory, raw | Read and write | Made-up saves, real files |
+| RetroArch Beetle Saturn | Sega Saturn | Backup cartridge, raw | Read and write | Made-up saves only |
+| RetroArch Beetle VB | Nintendo Virtual Boy | Raw battery save | Read and write | Made-up saves only |
+| RetroArch Beetle WonderSwan | Bandai WonderSwan / Color, Benesse Pocket Challenge V2 | Raw save | Read and write | Made-up saves only |
 | RetroArch DeSmuME core | Nintendo DS | DeSmuME | Read and write | Made-up saves only |
-| RetroArch FinalBurn Neo (fbneo folder) | Neo Geo (MVS, AES, CD) | FinalBurn Neo cabinet memory | Read and write | Made-up saves only |
-| RetroArch Flycast | Dreamcast | VMU image | Read and write | Made-up saves, real files |
-| RetroArch Gambatte | Game Boy / Game Boy Color | Gambatte clock file | Read and write | Made-up saves only |
-| RetroArch Gambatte | Game Boy / Game Boy Color | Save state | Read only | Made-up saves, real files |
-| RetroArch Genesis Plus GX | Sega CD / Mega CD | Internal memory | Read and write | Made-up saves, real files |
-| RetroArch Genesis Plus GX (…_cart.brm) | Sega CD / Mega CD | RAM cartridge | Read and write | Made-up saves only |
-| RetroArch Geolith (.brm) | Neo Geo (MVS, AES, CD) | Neo Geo CD memory | Read and write | Made-up saves only |
-| RetroArch Geolith (.mcr) | Neo Geo (MVS, AES, CD) | Memory card | Read and write | Made-up saves only |
-| RetroArch Geolith (.nv) | Neo Geo (MVS, AES, CD) | MVS cabinet memory | Read and write | Made-up saves only |
-| RetroArch Geolith (.srm) | Neo Geo (MVS, AES, CD) | Cartridge RAM | Read and write | Made-up saves only |
+| RetroArch FinalBurn Neo (fbneo folder) | SNK Neo Geo (AES, CD, MVS) | FinalBurn Neo cabinet memory | Read and write | Made-up saves only |
+| RetroArch Flycast | Sega Dreamcast | VMU image | Read and write | Made-up saves, real files |
+| RetroArch Gambatte | Nintendo Game Boy / Game Boy Color | Gambatte clock file | Read and write | Made-up saves only |
+| RetroArch Gambatte | Nintendo Game Boy / Game Boy Color | Save state | Read only | Made-up saves, real files |
+| RetroArch Genesis Plus GX | Sega CD / Mega-CD | Internal memory | Read and write | Made-up saves, real files |
+| RetroArch Genesis Plus GX (…_cart.brm) | Sega CD / Mega-CD | RAM cartridge | Read and write | Made-up saves only |
+| RetroArch Geolith (.brm) | SNK Neo Geo (AES, CD, MVS) | Neo Geo CD memory | Read and write | Made-up saves only |
+| RetroArch Geolith (.mcr) | SNK Neo Geo (AES, CD, MVS) | Memory card | Read and write | Made-up saves only |
+| RetroArch Geolith (.nv) | SNK Neo Geo (AES, CD, MVS) | MVS cabinet memory | Read and write | Made-up saves only |
+| RetroArch Geolith (.srm) | SNK Neo Geo (AES, CD, MVS) | Cartridge RAM | Read and write | Made-up saves only |
 | RetroArch Handy (.eeprom) | Atari Lynx | EEPROM | Read and write | Made-up saves only |
 | RetroArch Mupen64Plus-Next and ParaLLEl N64 | Nintendo 64 | RetroArch combined save | Read and write | Made-up saves only |
-| RetroArch NeoCD (.srm) | Neo Geo (MVS, AES, CD) | Neo Geo CD memory | Read and write | Made-up saves only |
-| RetroArch Nestopia set to IPS | Famicom Disk System | Disk changes, as an IPS patch | Read and write | Made-up saves only |
-| RetroArch Nestopia set to UPS | Famicom Disk System | Disk changes, as a UPS patch | Read and write | Made-up saves only |
-| RetroArch Opera | 3DO | Console memory (NVRAM) | Read and write | Made-up saves only |
-| RetroArch PCSX2 core | PlayStation 2 | Card image with ECC | Read and write | Made-up saves, real files |
-| RetroArch PicoDrive | Sega CD / Mega CD | PicoDrive with RAM cartridge | Read and write | Made-up saves only |
-| RetroArch PokeMini (.eep) | Pokémon mini | EEPROM | Read and write | Made-up saves only |
-| RetroArch RACE | Neo Geo Pocket / Color | Changed flash blocks for RACE | Read and write | Made-up saves only |
-| RetroArch Snes9x | SNES / Super Famicom | Save state | Read only | Made-up saves, real files |
-| RetroArch VBA-Next | Game Boy Advance | Save state | Read only | Made-up saves, real files |
+| RetroArch NeoCD (.srm) | SNK Neo Geo (AES, CD, MVS) | Neo Geo CD memory | Read and write | Made-up saves only |
+| RetroArch Nestopia set to IPS | Nintendo Famicom Disk System | Disk changes, as an IPS patch | Read and write | Made-up saves only |
+| RetroArch Nestopia set to UPS | Nintendo Famicom Disk System | Disk changes, as a UPS patch | Read and write | Made-up saves only |
+| RetroArch Opera | 3DO Interactive Multiplayer | Console memory (NVRAM) | Read and write | Made-up saves only |
+| RetroArch PCSX2 core | Sony PlayStation 2 | Card image with ECC | Read and write | Made-up saves, real files |
+| RetroArch PicoDrive | Sega CD / Mega-CD | PicoDrive with RAM cartridge | Read and write | Made-up saves only |
+| RetroArch PokeMini (.eep) | Nintendo Pokémon mini | EEPROM | Read and write | Made-up saves only |
+| RetroArch RACE | SNK Neo Geo Pocket / Color | Changed flash blocks for RACE | Read and write | Made-up saves only |
+| RetroArch Snes9x | Nintendo Super NES (SNES) / Super Famicom | Save state | Read only | Made-up saves, real files |
+| RetroArch VBA-Next | Nintendo Game Boy Advance | Save state | Read only | Made-up saves, real files |
 | RetroArch Virtual Jaguar | Atari Jaguar / Jaguar CD | RetroArch save | Read and write | Made-up saves only |
 | RetroArch Virtual Jaguar (CD games) | Atari Jaguar / Jaguar CD | RetroArch CD save | Read and write | Made-up saves only |
-| RetroArch with the mGBA core only | Game Boy / Game Boy Color | RetroArch clock file | Read and write | Made-up saves only |
-| Retrode | Genesis / Mega Drive / 32X | Raw save, 16-bit layout | Read and write | Made-up saves only |
-| RPCS3 (dev_hdd0/home/00000001/savedata) | PlayStation 3 | RPCS3 save (not protected) | Read and write | Made-up saves, real files |
+| RetroArch with the mGBA core only | Nintendo Game Boy / Game Boy Color | RetroArch clock file | Read and write | Made-up saves only |
+| Retrode | Sega Genesis / Mega Drive / 32X | Raw save, 16-bit layout | Read and write | Made-up saves only |
+| RPCS3 (dev_hdd0/home/00000001/savedata) | Sony PlayStation 3 | RPCS3 save (not protected) | Read and write | Made-up saves, real files |
 | Ryujinx (bis/user/save/…) | Nintendo Switch | Ryujinx save folder | Read and write | Made-up saves, real files |
-| SameBoy | Game Boy / Game Boy Color | Raw battery save (no clock) | Read and write | Made-up saves only |
-| SameBoy | Game Boy / Game Boy Color | Battery save + 48-byte clock | Read and write | Made-up saves only |
-| SameBoy | Game Boy / Game Boy Color | Battery save + other clock data | Read and write | Made-up saves only |
-| Saroo (SS_BUP.BIN) | Saturn | Internal memory, 16-bit layout | Read and write | Made-up saves, real files |
+| SameBoy | Nintendo Game Boy / Game Boy Color | Raw battery save (no clock) | Read and write | Made-up saves only |
+| SameBoy | Nintendo Game Boy / Game Boy Color | Battery save + 48-byte clock | Read and write | Made-up saves only |
+| SameBoy | Nintendo Game Boy / Game Boy Color | Battery save + other clock data | Read and write | Made-up saves only |
+| Saroo (SS_BUP.BIN) | Sega Saturn | Internal memory, 16-bit layout | Read and write | Made-up saves, real files |
 | SaveKey and AtariVox dumps | Atari 7800 | SaveKey / AtariVox memory | Read and write | Made-up saves only |
 | SaveKey dumps | Atari 2600 | SaveKey / AtariVox memory | Read and write | Made-up saves only |
-| SD2SNES / FXPAK | SNES / Super Famicom | Raw battery save | Read and write | Made-up saves only |
-| shadPS4 (user/home/1000/savedata) | PlayStation 4 | shadPS4 folders | Read and write | Made-up saves only |
-| Snes9x | SNES / Super Famicom | Raw battery save | Read and write | Made-up saves only |
-| Snes9x | SNES / Super Famicom | Snes9x clock file | Read and write | Made-up saves only |
-| Snes9x | SNES / Super Famicom | Save state | Read only | Made-up saves, real files |
-| SSF | Saturn | Internal memory, 16-bit layout | Read and write | Made-up saves, real files |
-| SSF | Saturn | Backup cartridge, 16-bit layout | Read and write | Made-up saves only |
+| SD2SNES / FXPAK | Nintendo Super NES (SNES) / Super Famicom | Raw battery save | Read and write | Made-up saves only |
+| shadPS4 (user/home/1000/savedata) | Sony PlayStation 4 | shadPS4 folders | Read and write | Made-up saves only |
+| Snes9x | Nintendo Super NES (SNES) / Super Famicom | Raw battery save | Read and write | Made-up saves only |
+| Snes9x | Nintendo Super NES (SNES) / Super Famicom | Snes9x clock file | Read and write | Made-up saves only |
+| Snes9x | Nintendo Super NES (SNES) / Super Famicom | Save state | Read only | Made-up saves, real files |
+| SSF | Sega Saturn | Internal memory, 16-bit layout | Read and write | Made-up saves, real files |
+| SSF | Sega Saturn | Backup cartridge, 16-bit layout | Read and write | Made-up saves only |
 | Stella (savekey_eeprom.dat, atarivox_eeprom.dat) | Atari 2600 | SaveKey / AtariVox memory | Read and write | Made-up saves only |
 | Sudachi | Nintendo Switch | Eden, Citron and yuzu folders | Read and write | Made-up saves only |
 | SummerCart64 | Nintendo 64 | SRAM, cartridge byte order | Read and write | Made-up saves, real files |
@@ -209,18 +209,17 @@ Generated with `npm run docs` from the app’s own format list and `docs/evidenc
 | SummerCart64 | Nintendo 64 | Controller Pak | Read and write | Made-up saves, real files |
 | Suyu | Nintendo Switch | Eden, Citron and yuzu folders | Read and write | Made-up saves only |
 | TWiLight Menu++ | Nintendo DS | Raw save | Read and write | Made-up saves only |
-| VBA-M | Game Boy / Game Boy Color | Battery save + 48-byte clock | Read and write | Made-up saves only |
-| VBA-M | Game Boy Advance | Raw cartridge save | Read and write | Made-up saves only |
+| VBA-M | Nintendo Game Boy / Game Boy Color | Battery save + 48-byte clock | Read and write | Made-up saves only |
+| VBA-M | Nintendo Game Boy Advance | Raw cartridge save | Read and write | Made-up saves only |
 | Virtual Jaguar | Atari Jaguar / Jaguar CD | Cartridge EEPROM | Read and write | Made-up saves only |
-| Vita3K (the “ux0” folder) | PS Vita | Vita3K folders | Read and write | Made-up saves only |
-| VMU dumps | Dreamcast | VMU image | Read and write | Made-up saves, real files |
-| WonderSwan emulators | Pocket Challenge W | Raw save | Read and write | Made-up saves only |
-| Xenia Canary and Xenia (the “content” folder) | Xbox 360 | Xenia folders | Read and write | Made-up saves only |
-| YabaSanshiro 2 | Saturn | YabaSanshiro | Read and write | Made-up saves, real files |
-| Yabause | Saturn | Internal memory, 16-bit layout | Read and write | Made-up saves, real files |
-| Yabause | Saturn | Backup cartridge, 16-bit layout | Read and write | Made-up saves only |
+| Vita3K (the “ux0” folder) | Sony PlayStation Vita | Vita3K folders | Read and write | Made-up saves only |
+| VMU dumps | Sega Dreamcast | VMU image | Read and write | Made-up saves, real files |
+| Xenia Canary and Xenia (the “content” folder) | Microsoft Xbox 360 | Xenia folders | Read and write | Made-up saves only |
+| YabaSanshiro 2 | Sega Saturn | YabaSanshiro | Read and write | Made-up saves, real files |
+| Yabause | Sega Saturn | Internal memory, 16-bit layout | Read and write | Made-up saves, real files |
+| Yabause | Sega Saturn | Backup cartridge, 16-bit layout | Read and write | Made-up saves only |
 | yuzu (nand/user/save/…) | Nintendo Switch | Eden, Citron and yuzu folders | Read and write | Made-up saves only |
-| ZSNES | SNES / Super Famicom | Raw battery save | Read and write | Made-up saves only |
+| ZSNES | Nintendo Super NES (SNES) / Super Famicom | Raw battery save | Read and write | Made-up saves only |
 
 ## Source versions that were read
 

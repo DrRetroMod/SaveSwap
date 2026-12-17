@@ -63,7 +63,7 @@ npm run docs     # regenerate the pages in docs/
 
 ## Add a format
 
-Add one entry to its console in `src/core/systems.js` (or `systems-more.js` for the smaller consoles): a name, extensions, the parts it holds, and `detect`, `read` and `write`. The app, the tests and the format list all read from there. Add a made-up sample in `test/formats.test.mjs` if the console has none, and note your source in `docs/evidence.mjs`.
+Add one entry to its console in `src/core/systems.js` (or `systems-more.js` for the smaller consoles): a name, extensions, the parts it holds, and `detect`, `read` and `write`. If only some of the consoles in that entry use it, say so in `src/core/consoles.js`. The app, the tests and the format list all read from there. Add a made-up sample in `test/formats.test.mjs` if the console has none, and note your source in `docs/evidence.mjs`.
 
 ## Supported consoles and save types
 

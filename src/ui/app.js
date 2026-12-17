@@ -1,7 +1,8 @@
 import { SaveError, collapse, concat, expand, filled, fmtSize, isBlank, same, swapBytes, u16, u32 } from '../core/bytes.js';
 import { repairPs1 } from '../core/cards-sony.js';
 import { repairGc } from '../core/cards-nintendo.js';
-import { SYSTEMS, cardViews, getFormat, getSystem } from '../core/systems.js';
+import { SYSTEMS, SYSTEMS_AZ, cardViews, getFormat, getSystem } from '../core/systems.js';
+import { CONSOLES, formatsOf } from '../core/consoles.js';
 import { detect, optionsFor, read, splitName, targets, unwrap, verify, write, zipFiles } from '../core/convert.js';
 import { commonSystems, convertMany, inspect } from '../core/batch.js';
 import { buildReport, reportText } from '../core/report.js';
@@ -39,6 +40,7 @@ const fail = (e) => { if (!(e instanceof SaveError)) console.error(e); return e 
 const leaveOk = () => !S.dirty || window.confirm('You have edits that are not saved. Discard them?');
 
 // ---------- loading ----------
+const atoz = (ids) => SYSTEMS_AZ.map((s) => s.id).filter((id) => ids.includes(id));
 const INPUTS = SYSTEMS.flatMap((sys) => sys.formats.flatMap((f) => (f.inputs || []).map((i) => ({ ...i, system: sys.id, format: f.id }))));
 const helper = (name) => INPUTS.find((i) => i.match.test(name));
 /** Opens one save. Other files opened with it are used if the save's format asks for them (VMI, PARAM.SFO, game key). */
@@ -177,7 +179,7 @@ function batchView() {
   const state = (f) => { const bad = b.result?.failed.find((x) => x.name === f.name); if (bad) return note(bad.reason, 'err'); if (f.error) return note(f.error, 'err'); if (b.result) return h('span', { className: 'small' }, `Converted: ${b.result.files.filter((x) => x.from === f.name).map((x) => x.name).join(', ')}`); const hit = sys && f.found.candidates.find((c) => c.system === b.system); return h('span', { className: 'small' }, hit ? getFormat(sys, hit.format).name : sys ? `Does not look like a ${sys.name} save` : `${f.found.candidates.length ? 'Could be: ' : 'Not recognized'}${[...new Set(f.found.candidates.map((c) => getSystem(c.system).name))].slice(0, 4).join(', ')}`); };
   return h('div', { className: 'wide' }, h('h2', {}, `${b.files.length} saves`), h('p', { className: 'dim' }, 'Convert them all to one format. You get one zip with the new files and a report. To put saves on one memory card instead, open the card and use Add saves under Saves.'),
     h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['File', 'What it is', ''].map((t) => h('th', {}, t)))), h('tbody', {}, b.files.map((f) => h('tr', {}, h('td', {}, f.name), h('td', {}, state(f)), h('td', { className: 'act' }, h('button', { 'aria-label': `Open only ${f.name}`, onclick: () => { const own = b.extras.filter((x) => splitName(x.name)[0].toLowerCase() === splitName(f.name)[0].toLowerCase()); openFiles([{ name: f.name, bytes: f.bytes }, ...own]); } }, 'Open alone'))))))),
-    h('div', { className: 'opts' }, select('bsystem', 'Console', b.system, [{ value: '', label: 'Choose the console…' }, ...[...b.ids, ...SYSTEMS.filter((s) => !s.folder && !b.ids.includes(s.id)).map((s) => s.id)].map((id) => ({ value: id, label: getSystem(id).name }))], (v) => { Object.assign(b, { system: v, target: '', result: null }); render(); }),
+    h('div', { className: 'opts' }, select('bsystem', 'Console', b.system, [{ value: '', label: 'Choose the console…' }, ...[...atoz(b.ids), ...SYSTEMS_AZ.filter((s) => !s.folder && !b.ids.includes(s.id)).map((s) => s.id)].map((id) => ({ value: id, label: getSystem(id).name }))], (v) => { Object.assign(b, { system: v, target: '', result: null }); render(); }),
       sys && select('btarget', 'Convert to', b.target, list.map((f) => ({ value: f.id, label: `${f.name} (${f.ext[0] ? `.${f.ext[0]}` : 'no extension'})` })), (v) => { Object.assign(b, { target: v, result: null }); render(); })),
     sys && h('p', { className: 'small dim' }, `Used by: ${getFormat(sys, b.target).usedBy}`),
     b.result && note(`${b.result.files.length} file${b.result.files.length === 1 ? '' : 's'} made${b.result.failed.length ? `, ${b.result.failed.length} not converted. The reasons are in the table` : ', all opened again and checked'}.`),
@@ -302,7 +304,7 @@ function convertView() {
   }
   const sys = S.system && getSystem(S.system);
   const likely = [...new Set(S.found.candidates.map((c) => c.system))];
-  const sysChoices = [{ value: '', label: 'Choose the console…' }, ...[...likely, ...SYSTEMS.filter((s) => !S.folder || s.folder || s.formats.some((f) => f.zip)).map((s) => s.id).filter((id) => !likely.includes(id))].map((id) => ({ value: id, label: getSystem(id).name + (likely.includes(id) && !S.found.certain ? ' (possible)' : '') }))];
+  const sysChoices = [{ value: '', label: 'Choose the console…' }, ...[...atoz(likely), ...SYSTEMS_AZ.filter((s) => !S.folder || s.folder || s.formats.some((f) => f.zip)).map((s) => s.id).filter((id) => !likely.includes(id))].map((id) => ({ value: id, label: getSystem(id).name + (likely.includes(id) && !S.found.certain ? ' (possible)' : '') }))];
   const left = h('section', {},
     h('div', { className: 'cart' }, h('div', { className: 'label' }, sys && h('span', { className: 'sys' }, sys.name), h('b', {}, S.file.name),
       h('span', { className: 'small' }, fmtSize(S.file.size), S.wrapper ? `, ${S.wrapper} removed` : '', S.parts ? `. Contains: ${contents(sys)}` : ''), dataMap(S.bytes))),
@@ -381,7 +383,7 @@ async function addSaves(files) {
     for (const f of main) {
       const u = await unwrap(f.bytes); const name = u.name || f.name;
       const hit = detect(u.bytes, name).candidates.find((c) => c.system === S.system);
-      if (!hit) throw new SaveError(`${f.name} is not a ${getSystem(S.system).name} save.`);
+      if (!hit) throw new SaveError(`${f.name} is not a save for ${getSystem(S.system).name}.`);
       const ctx = { name: splitName(name)[0] }; files.filter((x) => x !== f && stem(x.name) === stem(f.name)).forEach((x) => { const i = helper(x.name); if (i) ctx[i.id] = x.bytes; });
       const { parts } = await read(u.bytes, hit.system, hit.format, ctx);
       cardViews(getSystem(S.system), parts).forEach((w) => added.push(...w.list(parts[w.part])));
@@ -522,7 +524,7 @@ function guideView() {
     h('p', {}, 'Conversions only happen inside one console’s table, between formats that hold the same kind of save.'),
     h('p', {}, 'An extension does not say what is inside. RetroArch names nearly every save .srm, most other emulators use .sav, and both are usually the same raw data. The app checks size and contents instead.'),
     h('p', {}, 'Byte order matters for N64 SRAM and FlashRAM: cartridge dumps and most emulators store each group of 4 bytes in opposite order. EEPROM and Controller Pak saves are never swapped.'),
-    SYSTEMS.map((s) => h('section', {}, h('h3', {}, s.name), h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['Format', 'Extensions', 'Used by', 'Holds'].map((t) => h('th', {}, t)))), h('tbody', {}, s.formats.map((f) => h('tr', {}, h('td', {}, f.name, f.readOnly || f.writeOnly ? h('div', { className: 'small dim' }, f.readOnly ? `Read only. ${f.readOnly}` : `Write only. ${f.writeOnly}`) : null), h('td', { className: 'ext' }, f.ext.map((e) => `.${e}`).join(' ') || 'none'), h('td', { className: 'small' }, f.usedBy), h('td', { className: 'small' }, [...new Set(f.carries.map((k) => s.parts[k].replace(/ \d$/, '')))].join(', '))))))))));
+    CONSOLES.map((s) => h('section', {}, h('h3', {}, s.name), h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['Format', 'Extensions', 'Used by', 'Holds'].map((t) => h('th', {}, t)))), h('tbody', {}, formatsOf(s, getSystem(s.id)).map((f) => h('tr', {}, h('td', {}, f.name, f.readOnly || f.writeOnly ? h('div', { className: 'small dim' }, f.readOnly ? `Read only. ${f.readOnly}` : `Write only. ${f.writeOnly}`) : null), h('td', { className: 'ext' }, f.ext.map((e) => `.${e}`).join(' ') || 'none'), h('td', { className: 'small' }, f.usedBy), h('td', { className: 'small' }, [...new Set(f.carries.map((k) => getSystem(s.id).parts[k].replace(/ \d$/, '')))].join(', '))))))))));
 }
 
 // ---------- frame ----------

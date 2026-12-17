@@ -464,3 +464,9 @@ test('a real key file is recognized', { skip: !process.env.SAVESWAP_KEYS }, asyn
   const { readFileSync } = await import('node:fs');
   try { setKeys({}); findKeys(new Uint8Array(readFileSync(process.env.SAVESWAP_KEYS))); assert.deepEqual(KEY_GROUPS.filter((g) => !hasKeys(g.id)).map((g) => g.id), []); } finally { setKeys(fakeKeys); }
 });
+
+test('the console list covers every format, from A to Z', async () => {
+  const { CONSOLES, formatsOf } = await import('../src/core/consoles.js'); const { SYSTEMS_AZ } = await import('../src/core/systems.js');
+  for (const s of SYSTEMS) { const rows = CONSOLES.filter((c) => c.id === s.id); assert.ok(rows.length, s.id); for (const f of s.formats) assert.ok(rows.some((c) => formatsOf(c, s).includes(f)), `${s.id}/${f.id}`); for (const c of rows) assert.ok(!c.only || c.only.length === formatsOf(c, s).length, c.name); }
+  for (const list of [CONSOLES, SYSTEMS_AZ]) { const n = list.map((x) => x.name); assert.deepEqual(n, [...n].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))); assert.equal(new Set(n).size, n.length); }
+});

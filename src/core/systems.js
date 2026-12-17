@@ -53,7 +53,7 @@ const withClock = (f, fits, parse) => ({ ...f, inputs: clockInput(fits), read(b,
 
 const NES_SIZES = range(512, 128 * K);
 const nes = {
-  id: 'nes', name: 'NES / Famicom', parts: { sram: 'Battery save', eeprom: 'Cartridge EEPROM' },
+  id: 'nes', name: 'Nintendo Entertainment System (NES) / Famicom', parts: { sram: 'Battery save', eeprom: 'Cartridge EEPROM' },
   formats: [
     raw({ name: 'Raw battery save', ext: ['srm', 'sav'], usedBy: 'RetroArch (.srm), Mesen, FCEUX, Nestopia, EverDrive N8, cartridge dumpers', sizes: NES_SIZES, ra: true }),
     { ...raw({ id: 'eep', name: 'Cartridge EEPROM', ext: ['eeprom', 'sav', 'srm'], usedBy: 'Mesen (.eeprom), for Bandai games with an EEPROM chip', sizes: [128, 256], part: 'eeprom' }), detect: (b) => ([128, 256].includes(b.length) ? 4 : 0), kind: 'Emulator', options: () => [], write: (p) => one(p.eeprom) },
@@ -81,7 +81,7 @@ const nes = {
 const SNES_SIZES = range(512, 128 * K);
 const snesClock = (b) => (clk.isSnes9xRtc(b) ? b : clk.isBsnesRtc(b) ? clk.bsnesRead(b) : bad('This clock file is not from Snes9x, bsnes or ares.'));
 const snes = {
-  id: 'snes', name: 'SNES / Super Famicom', parts: { sram: 'Battery save', rtc: 'Real-time clock' },
+  id: 'snes', name: 'Nintendo Super NES (SNES) / Super Famicom', parts: { sram: 'Battery save', rtc: 'Real-time clock' },
   formats: [
     withClock(raw({ name: 'Raw battery save', ext: ['srm', 'sav', 'ram'], usedBy: 'RetroArch, Snes9x, bsnes, ares, ZSNES, SD2SNES / FXPAK, MiSTer, cartridge dumpers', sizes: SNES_SIZES, ra: true }), (b) => clk.isSnes9xRtc(b) || clk.isBsnesRtc(b), snesClock),
     clockFile('rtcsnes9x', 'Snes9x clock file', ['rtc'], 'Snes9x', clk.isSnes9xRtc, (b) => b, (r) => r),
@@ -117,7 +117,7 @@ const gbClock = (id, name, usedBy, len) => ({
   write: (p) => one(concat(p.sram, p.rtc.slice(0, len))),
 });
 const gb = {
-  id: 'gb', name: 'Game Boy / Game Boy Color', parts: { sram: 'Battery save', rtc: 'Real-time clock', tail: 'Other clock data' },
+  id: 'gb', name: 'Nintendo Game Boy / Game Boy Color', parts: { sram: 'Battery save', rtc: 'Real-time clock', tail: 'Other clock data' },
   formats: [
     withClock({ ...raw({ name: 'Raw battery save (no clock)', ext: ['srm', 'sav', 'ram'], usedBy: 'RetroArch, SameBoy, Gambatte, Mesen, ares, EverDrive GB, MiSTer, cartridge dumpers', sizes: GB_SIZES, ra: true }), read: gbRead }, isGbClock, gbAnyClock),
     gbClock('rtc48', 'Battery save + 48-byte clock', 'mGBA, VBA-M, SameBoy, BGB, FlashGBX', 48),
@@ -165,7 +165,7 @@ const gb = {
 // ---------- Game Boy Advance ----------
 const GBA_SIZES = [512, 8 * K, 32 * K, 64 * K, 128 * K];
 const gba = {
-  id: 'gba', name: 'Game Boy Advance', parts: { save: 'Cartridge save', rtc: 'Real-time clock' },
+  id: 'gba', name: 'Nintendo Game Boy Advance', parts: { save: 'Cartridge save', rtc: 'Real-time clock' },
   formats: [
     withClock({
       ...raw({ name: 'Raw cartridge save', ext: ['srm', 'sav'], usedBy: 'RetroArch, VBA-M, No$GBA (raw), Delta, EverDrive GBA, EZ-Flash, cartridge dumpers', sizes: GBA_SIZES, part: 'save', ra: true }),
@@ -403,7 +403,7 @@ const gcSingle = (id, name, ext, usedBy, kind, detect, header, unwrap) => ({
 });
 const GC_LOCK = 'F-Zero GX and Phantasy Star Online lock saves to one memory card. Add the save to your own card under Saves, and this app updates the lock for that card.';
 const gc = {
-  id: 'gc', name: 'GameCube', parts: { card: 'Memory card' },
+  id: 'gc', name: 'Nintendo GameCube', parts: { card: 'Memory card' },
   card: { part: 'card', list: nin.gcList, build: nin.gcBuild },
   formats: [
     {
@@ -425,7 +425,7 @@ const isShortGme = (b) => hasAt(b, 0, '123-456-STD') && hasAt(b, 3904, 'MC') && 
 const ps1Name = (b, o) => text(b, o, 20);
 const ps1Single = (data) => (data.length && data.length % 8192 === 0 && hasAt(data, 0, 'SC') ? data : bad('The save data in this file is damaged.'));
 const ps1 = {
-  id: 'ps1', name: 'PlayStation', parts: { card: 'Memory card' },
+  id: 'ps1', name: 'Sony PlayStation', parts: { card: 'Memory card' },
   card: { part: 'card', list: sony.ps1List, build: sony.ps1Build }, deleted: sony.ps1Deleted,
   formats: [
     { id: 'raw', name: 'Memory card image', ext: ['mcr', 'mcd', 'srm', 'mc', 'bin', 'vm1', 'ps', 'psm', 'ddf'], usedBy: 'DuckStation, ePSXe, PCSX, RetroArch (.srm), MiSTer (.mcd), MemCard PRO (.mcd), PS3 internal (.vm1), card dumpers', kind: 'Emulator / card dump', carries: ['card'], ra: true, detect: (b) => (sony.isPs1Card(b) ? 96 : 0), read: psCard, write: (p) => one(p.card) },
@@ -497,7 +497,7 @@ const ps2Single = (id, name, ext, usedBy, kind, detect, read) => ({
 });
 const PSU_HINT = 'Use the EMS .psu save instead. Save managers on the PS2 and PCSX2 read it.';
 const ps2 = {
-  id: 'ps2', name: 'PlayStation 2', parts: { card: 'Memory card' }, card: { part: 'card', list: p2.ps2List, build: p2.ps2Build }, deleted: p2.ps2Deleted,
+  id: 'ps2', name: 'Sony PlayStation 2', parts: { card: 'Memory card' }, card: { part: 'card', list: p2.ps2List, build: p2.ps2Build }, deleted: p2.ps2Deleted,
   formats: [
     ps2File(true), ps2File(false),
     {
@@ -517,7 +517,7 @@ const ps2 = {
 const SMS_SIZES = range(512, 64 * K);
 const BUP2 = (b) => hasAt(b, 0, 'BUP2');
 const sms = {
-  id: 'sms', name: 'Master System / Game Gear', parts: { sram: 'Battery save' },
+  id: 'sms', name: 'Sega Master System / Game Gear', parts: { sram: 'Battery save' },
   formats: [
     {
       ...raw({ name: 'Raw battery save', ext: ['srm', 'sav'], usedBy: 'RetroArch, Emulicious, Meka, EverDrive, cartridge dumpers', sizes: SMS_SIZES, ra: true }),
@@ -542,7 +542,7 @@ const mdCompact = (b) => { const t = trimTail(b); if (!t.data.length) bad('This 
 const MD_GUESS = 'This file does not say which chip the game uses. Saves under 512 bytes are treated as EEPROM, everything else as battery SRAM.';
 const mdWrite = (p) => p.sram || p.direct;
 const md = {
-  id: 'md', name: 'Genesis / Mega Drive / 32X', parts: { sram: 'Battery SRAM', direct: 'EEPROM or 16-bit save' },
+  id: 'md', name: 'Sega Genesis / Mega Drive / 32X', parts: { sram: 'Battery SRAM', direct: 'EEPROM or 16-bit save' },
   formats: [
     {
       id: 'raw', name: 'Raw save, 16-bit layout', ext: ['srm', 'sav'], usedBy: 'RetroArch (Genesis Plus GX, PicoDrive), Kega Fusion, Mega EverDrive, Retrode, cartridge dumpers', kind: 'Emulator / cartridge dump', carries: ['sram', 'direct'], ra: true,
@@ -579,7 +579,7 @@ const scdPair = (id, name, usedBy, kind, ext, head, cart, score) => ({
   write: (p) => one(concat(head, p.internal || sega.scdBlank(8 * K), p.cart ? sega.scdResize(p.cart, cart) : new Uint8Array(0))),
 });
 const scd = {
-  id: 'scd', name: 'Sega CD / Mega CD', parts: { internal: 'Internal memory', cart: 'RAM cartridge' },
+  id: 'scd', name: 'Sega CD / Mega-CD', parts: { internal: 'Internal memory', cart: 'RAM cartridge' },
   formats: [
     { id: 'brm', name: 'Internal memory', ext: ['brm', 'srm', 'sav'], usedBy: 'RetroArch Genesis Plus GX, Kega Fusion, Mega EverDrive Pro', kind: 'Emulator', carries: ['internal'], detect: (b) => (sega.scdSize(b) === 8 * K && (b.length === 8 * K || isBlank(b.slice(8 * K))) ? 95 : 0), read: scdPart, write: (p) => one(p.internal) },
     { id: 'cart', name: 'RAM cartridge', ext: ['brm', 'srm', 'crm'], usedBy: 'RetroArch Genesis Plus GX (…_cart.brm), Mega EverDrive Pro (128 KB)', kind: 'Emulator', carries: ['cart'], detect: (b) => (sega.scdSize(b) > 8 * K ? 95 : 0), read: scdPart, options: (p) => [sizeChoice(sega.SCD_SIZES.slice(1), p.cart.length, 'Cartridge size')], write: (p, o) => one(sega.scdResize(p.cart, Number(o.size ?? p.cart.length))) },
@@ -601,7 +601,7 @@ function satHold(list) {
   return null;
 }
 const saturn = {
-  id: 'saturn', name: 'Saturn', parts: { internal: 'Internal memory', cart: 'Backup cartridge' },
+  id: 'saturn', name: 'Sega Saturn', parts: { internal: 'Internal memory', cart: 'Backup cartridge' },
   formats: [
     { id: 'bkr', name: 'Internal memory, raw', ext: ['bkr', 'srm', 'bin'], usedBy: 'Mednafen, RetroArch Beetle Saturn, console dumps', kind: 'Emulator / console dump', carries: ['internal'], ra: true, detect: (b) => (b.length === sega.SAT_INTERNAL && sega.isSaturn(b) ? 96 : 0), read: satPart, write: (p) => one(satInner(p.internal)) },
     satWide('wide', 'Internal memory, 16-bit layout', 'internal', sega.SAT_INTERNAL, 'Yabause, Kronos, SSF, Saroo (SS_BUP.BIN)', ['ram', 'bin', 'srm']),
@@ -637,7 +637,7 @@ const saturn = {
 // ---------- Dreamcast ----------
 const vmsHead = (b) => [0, 512].some((o) => { const icons = u16(b, o + 0x40, true); return icons >= 1 && icons <= 3 && /^[\x20-\x7e\x80-\xff]{4}/.test(text(b, o, 16, 'latin1').padEnd(4, '\x01')) && u32(b, o + 0x48, true) <= b.length; });
 const dc = {
-  id: 'dc', name: 'Dreamcast', parts: { card: 'VMU' },
+  id: 'dc', name: 'Sega Dreamcast', parts: { card: 'VMU' },
   card: { part: 'card', list: sega.vmuList, build: sega.vmuBuild },
   formats: [
     { id: 'raw', name: 'VMU image', ext: ['bin', 'vmu'], usedBy: 'Flycast, RetroArch Flycast, redream, VMU dumps', kind: 'Emulator / VMU dump', carries: ['card'], detect: (b) => (sega.isVmu(b) ? 96 : 0), read: (b) => (sega.isVmu(b) ? { parts: { card: b } } : bad('This is not a formatted VMU image.')), write: (p) => one(p.card) },
@@ -663,14 +663,14 @@ const dc = {
 /** Empty, formatted backup RAM: the header, the end of its space, and where the first save goes. */
 const pceBlank = () => { const b = filled(2 * K); b.set(ascii('HUBM')); b.set([0x00, 0x88, 0x10, 0x80], 4); return b; };
 const pce = {
-  id: 'pce', name: 'PC Engine / TurboGrafx-16', parts: { sram: 'Backup RAM', mb128: 'Memory Base 128' },
+  id: 'pce', name: 'NEC PC Engine / TurboGrafx-16, with CD', parts: { sram: 'Backup RAM', mb128: 'Memory Base 128' },
   formats: [{ ...raw({ name: 'Backup RAM (2 KB)', ext: ['srm', 'sav', 'brm'], usedBy: 'RetroArch Beetle PCE, Mednafen, MiSTer, Turbo EverDrive', sizes: [2048], ra: true }), detect: (b) => (b.length === 2048 && hasAt(b, 0, 'HUBM') ? 96 : 0), read: (b) => (b.length === 2048 && hasAt(b, 0, 'HUBM') ? { parts: { sram: b } } : bad('PC Engine backup RAM is 2 KB and starts with “HUBM”.')) }, wiiFormat('PQ', ['sram'], (d) => ({ sram: wii.wiiPce(d) })),
     { id: 'mister', name: 'MiSTer with Memory Base 128', ext: ['sav'], usedBy: 'MiSTer TurboGrafx-16 core with Memory Base 128 turned on', kind: 'FPGA', carries: ['sram', 'mb128'], detect: (b) => (b.length === 130 * K && hasAt(b, 0, 'HUBM') ? 96 : 0), read: (b) => (b.length === 130 * K ? { parts: { sram: b.slice(0, 2 * K), mb128: b.slice(2 * K) } } : bad('This file should be 130 KB: 2 KB of backup RAM and the 128 KB Memory Base.')), write: (p) => one(concat(p.sram || pceBlank(), p.mb128 || filled(128 * K))) },
     { ...raw({ id: 'mb128', name: 'Memory Base 128 alone', ext: ['bin'], usedBy: 'Backups of the Memory Base 128 contents', sizes: [128 * K], part: 'mb128' }), detect: (b) => (b.length === 128 * K ? 1 : 0), options: () => [], write: (p) => one(p.mb128) }],
 };
 const WS_SIZES = [128, 1 * K, 2 * K, 8 * K, 32 * K, 128 * K, 256 * K, 512 * K];
 const ws = {
-  id: 'ws', name: 'WonderSwan / Color', parts: { sram: 'Cartridge save', rtc: 'Real-time clock' },
+  id: 'ws', name: 'Bandai WonderSwan / Color, Benesse Pocket Challenge V2', parts: { sram: 'Cartridge save', rtc: 'Real-time clock' },
   formats: [
     withClock(raw({ name: 'Raw save', ext: ['srm', 'sav', 'save', 'eep', 'ram', 'eeprom'], usedBy: 'RetroArch Beetle WonderSwan, Mednafen, ares (.ram / .eeprom), cartridge dumpers', sizes: WS_SIZES, ra: true }), clk.isWsRtc, (b) => (clk.isWsRtc(b) ? b : bad('This clock file is not from ares.'))),
     clockFile('rtcares', 'ares clock file', ['rtc'], 'ares', clk.isWsRtc, (b) => b, (r) => r),
@@ -681,11 +681,13 @@ const ws = {
     },
   ],
 };
-const vb = { id: 'vb', name: 'Virtual Boy', parts: { sram: 'Battery save' }, formats: [raw({ name: 'Raw battery save', ext: ['srm', 'sav'], usedBy: 'RetroArch Beetle VB, Mednafen, flash carts', sizes: [8 * K, 16 * K, 64 * K], ra: true })] };
+const vb = { id: 'vb', name: 'Nintendo Virtual Boy', parts: { sram: 'Battery save' }, formats: [raw({ name: 'Raw battery save', ext: ['srm', 'sav'], usedBy: 'RetroArch Beetle VB, Mednafen, flash carts', sizes: [8 * K, 16 * K, 64 * K], ra: true })] };
 
 const byId = Object.fromEntries(MORE.map((s) => [s.id, s]));
 export const SYSTEMS = [nes, byId.fds, snes, n64, gb, gba, vb, byId.pm, nds, gc, byId.wii, sms, md, scd, saturn, dc, ps1, ps2, byId.psp, pce, byId.pcfx, ws, byId.pcw,
   ...FOLDERS, ...MORE.filter((s) => !['fds', 'pm', 'wii', 'psp', 'pcfx', 'pcw'].includes(s.id))];
+/** The same consoles from A to Z, for lists people read. SYSTEMS keeps its own order, which settles ties when a file fits several consoles. */
+export const SYSTEMS_AZ = [...SYSTEMS].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
 export const getSystem = (id) => SYSTEMS.find((s) => s.id === id) || bad(`Unknown system: ${id}`);
 export const getFormat = (sys, id) => sys.formats.find((f) => f.id === id) || bad(`Unknown format: ${id}`);
 

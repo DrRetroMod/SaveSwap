@@ -23,7 +23,7 @@ export async function convertMany(files, system, target, { extras = [], version,
     onStep?.(i, files.length);
     try {
       const why = foreignState(file.bytes, file.name); if (why) throw new SaveError(why);
-      const x = file.inner ? file : await inspect(file); const hit = x.found.candidates.find((c) => c.system === system); if (!hit) throw new SaveError(`This does not look like a ${sys.name} save.`);
+      const x = file.inner ? file : await inspect(file); const hit = x.found.candidates.find((c) => c.system === system); if (!hit) throw new SaveError(`This does not look like a save for ${sys.name}.`);
       const src = getFormat(sys, hit.format); const ctx = { name: splitName(x.innerName)[0], file: x.innerName };
       (src.inputs || []).forEach((n) => { const e = extras.find((v) => n.match.test(v.name) && stem(v.name) === stem(file.name)); if (e) ctx[n.id] = e.bytes; });
       const r = await read(x.inner, system, hit.format, ctx); if (!targets(system, r.parts).includes(f)) throw new SaveError(`${f.name} cannot hold what is in this save.`);

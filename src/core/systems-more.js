@@ -26,7 +26,7 @@ const simple = (id, name, parts, formats) => ({ id, name, parts, formats });
 const listed = (sfo) => { const f = psp.sfoField(sfo, 'SAVEDATA_FILE_LIST'); const r = []; if (f) for (let o = f.at; o < f.at + f.size; o += 32) { const n = text(sfo, o, 13); if (n) r.push(n); } return r; };
 const sfoTitle = (s) => [psp.sfoText(s, 'TITLE'), psp.sfoText(s, 'SAVEDATA_TITLE')].filter(Boolean).join(', ');
 const SFO_HINT = 'PARAM.SFO from the same save folder. It proves the key is right and is needed to encrypt again.';
-const pspSystem = simple('psp', 'PSP', { data: 'Game save data', sfo: 'PARAM.SFO' }, [
+const pspSystem = simple('psp', 'Sony PlayStation Portable (PSP)', { data: 'Game save data', sfo: 'PARAM.SFO' }, [
   {
     id: 'enc', name: 'Encrypted save (as on the console)', keys: 'psp', ext: ['bin'], usedBy: 'PSP, PS Vita (PSP games and Adrenaline), PPSSPP', kind: 'Console save', carries: ['data'], detect: () => 0,
     inputs: [{ id: 'sfo', label: 'PARAM.SFO', hint: SFO_HINT, match: /\.sfo$/i }, { id: 'key', label: 'Game key', text: true, hint: '16 bytes, from a key list or the SGKeyDumper homebrew. The oldest games need none.', match: /key.*\.(bin|key)$|gamekey/i }],
@@ -51,7 +51,7 @@ const pspSystem = simple('psp', 'PSP', { data: 'Game save data', sfo: 'PARAM.SFO
 ]);
 
 // ---------- Wii ----------
-const wii = simple('wii', 'Wii', { files: 'Save files' }, [
+const wii = simple('wii', 'Nintendo Wii', { files: 'Save files' }, [
   {
     id: 'databin', name: 'Wii SD card save', keys: 'wii', ext: ['bin'], usedBy: 'Wii (private/wii/title/…/data.bin), Dolphin import', kind: 'Console save', carries: ['files'], readOnly: 'A Wii only accepts saves signed by a Wii, so this app can only read these.', detect: (b) => (isWii(b) ? 70 : 0),
     read(b) { const w = wiiRead(b); const files = w.files.filter((f) => f.data); return files.length ? { parts: { files: zipStore(files) }, notes: [`${w.title || w.game}: ${files.length} file${files.length === 1 ? '' : 's'} inside.`] } : bad('This Wii save is empty.'); },
@@ -69,7 +69,7 @@ const fdsPatch = (id, name, ext, usedBy, is, apply, make) => ({
   options: () => [fileChoice('disk', 'Original disk image (.fds)', DISK_HINT)],
   write(p, o) { const base = diskOf(o.disk); const head = base.length - bare(base).length; if (base.length - head !== p.disk.length) bad('The original disk image has a different size than this one, so it is not the same disk.'); return one(make(base, concat(base.slice(0, head), p.disk)), ['This works only with the exact disk image you chose.']); },
 });
-const fds = simple('fds', 'Famicom Disk System', { disk: 'Disk with its save' }, [
+const fds = simple('fds', 'Nintendo Famicom Disk System', { disk: 'Disk with its save' }, [
   { id: 'raw', name: 'Disk image, no header', ext: ['fds', 'srm'], usedBy: 'Many emulators, FDSStick, disk dumpers', kind: 'Emulator / disk dump', carries: ['disk'], detect: (b) => (isFds(b) ? 95 : 0), read: (b) => (isFds(b) ? { parts: { disk: b } } : bad('This is not a Famicom disk image.')), write: (p) => one(p.disk) },
   { id: 'header', name: 'Disk image with fwNES header', ext: ['fds'], usedBy: 'Nestopia, FCEUX, Mesen', kind: 'Emulator', carries: ['disk'], detect: (b) => (hasAt(b, 0, 'FDS\x1a') ? 97 : 0), read: (b) => (hasAt(b, 0, 'FDS\x1a') && isFds(b.slice(16)) ? { parts: { disk: b.slice(16) } } : bad('This disk image has no fwNES header.')), write(p) { const h = filled(16); h.set(ascii('FDS\x1a')); h[4] = Math.ceil(p.disk.length / SIDE); return one(concat(h, p.disk)); } },
   fdsPatch('ips', 'Disk changes, as an IPS patch', ['ips', 'sav'], 'Mesen (.ips), RetroArch Nestopia set to IPS', patch.isIps, patch.ipsApply, patch.ipsMake),
@@ -79,7 +79,7 @@ const fds = simple('fds', 'Famicom Disk System', { disk: 'Disk with its save' },
 // ---------- NEC PC-FX ----------
 const FX = (n) => `$\x8a\xdfPCFX${n}`; const fxBlank = (n) => { const b = filled(32 * K); b.set(ascii(FX(n))); b.set([0x80, 0, 1, 1, 0, 1, 0x40, 0, 0, 1, 0xf9, 3, 0, 1, 0, 1], 11); b.set([0xf9, 0xff, 0xff], 128); return b; };
 const fxOne = (id, name, part, tag) => ({ id, name, ext: ['bin', 'sav'], usedBy: 'Dumps of one memory', kind: 'Console dump', carries: [part], detect: (b) => (b.length === 32 * K && hasAt(b, 0, FX(tag)) ? 97 : 0), read: (b) => (b.length === 32 * K && hasAt(b, 3, 'PCFX') ? { parts: { [part]: b } } : bad('This is not formatted PC-FX memory.')), write: (p) => one(p[part]) });
-const pcfx = simple('pcfx', 'PC-FX', { internal: 'Internal memory', card: 'FX-BMP cartridge' }, [
+const pcfx = simple('pcfx', 'NEC PC-FX', { internal: 'Internal memory', card: 'FX-BMP cartridge' }, [
   { id: 'both', name: 'Internal memory + cartridge', ext: ['srm', 'sav'], usedBy: 'RetroArch Beetle PC-FX, Mednafen', kind: 'Emulator', carries: ['internal', 'card'], ra: true, detect: (b) => (b.length === 64 * K && hasAt(b, 0, FX('Sram')) ? 97 : 0), read: (b) => (b.length === 64 * K && hasAt(b, 3, 'PCFX') ? { parts: { internal: b.slice(0, 32 * K), card: b.slice(32 * K) } } : bad('This is not PC-FX memory.')), write: (p) => one(concat(p.internal || fxBlank('Sram'), p.card || fxBlank('Card'))) },
   fxOne('internal', 'Internal memory only', 'internal', 'Sram'), fxOne('card', 'FX-BMP cartridge only', 'card', 'Card'),
 ]);
@@ -95,7 +95,7 @@ const jag = simple('jag', 'Atari Jaguar / Jaguar CD', { eeprom: 'Cartridge EEPRO
 
 // ---------- Neo Geo Pocket: a list of changed flash blocks ----------
 const ROM_HINT = 'The game’s ROM. The save is the whole flash chip, so the ROM shows which parts the game changed.';
-const ngp = simple('ngp', 'Neo Geo Pocket / Color', { flash: 'Flash save' }, [
+const ngp = simple('ngp', 'SNK Neo Geo Pocket / Color', { flash: 'Flash save' }, [
   { id: 'flash', name: 'Changed flash blocks', ext: ['flash', 'srm', 'sav'], usedBy: 'Mednafen (.flash), RetroArch Beetle NeoPop, NeoPop', kind: 'Emulator', carries: ['flash'], detect: (b) => (np.isNgp(b) ? 96 : 0), read: (b) => (np.isNgp(b) ? { parts: { flash: b } } : bad('This is not a Neo Geo Pocket flash save.')), equal: np.sameFlash, write: (p) => one(np.forMednafen(p.flash)) },
   { id: 'race', name: 'Changed flash blocks for RACE', ext: ['ngf'], usedBy: 'RACE, RetroArch RACE', kind: 'Emulator', carries: ['flash'], detect: (b) => (np.isNgp(b) ? 95 : 0), read: (b) => (np.isNgp(b) ? { parts: { flash: b } } : bad('This is not a Neo Geo Pocket flash save.')), equal: np.sameFlash, write: (p) => one(np.forRace(p.flash)) },
   {
@@ -107,7 +107,7 @@ const ngp = simple('ngp', 'Neo Geo Pocket / Color', { flash: 'Flash save' }, [
 
 // ---------- MSX Panasonic Amusement Cartridge ----------
 const PAC = 'PAC2 BACKUP DATA';
-const msx = simple('msx', 'MSX (PAC / FM-PAC)', { sram: 'PAC memory' }, [
+const msx = simple('msx', 'MSX computers with PAC / FM-PAC', { sram: 'PAC memory' }, [
   { id: 'pac', name: 'PAC file with header', ext: ['pac', 'sram'], usedBy: 'openMSX, blueMSX', kind: 'Emulator', carries: ['sram'], detect: (b) => (hasAt(b, 0, PAC) ? 97 : 0), read: (b) => (hasAt(b, 0, PAC) ? { parts: { sram: b.slice(16) } } : bad('This file has no PAC header.')), write: (p) => one(concat(ascii(PAC), p.sram.slice(0, 8190))) },
   { id: 'raw', name: 'Raw PAC memory', ext: ['bin', 'sav'], usedBy: 'Memory dumps', kind: 'Cartridge dump', carries: ['sram'], detect: (b) => (b.length === 8190 ? 12 : b.length === 8192 ? 3 : 0), read: (b) => (b.length === 8190 || b.length === 8192 ? { parts: { sram: b.slice(0, 8190) } } : bad(`PAC memory is 8 KB, but this file is ${fmtSize(b.length)}.`)), options: () => [choice('size', 'File size', [{ value: 8192, label: '8 KB (8,192 bytes)' }, { value: 8190, label: '8,190 bytes' }])], write: (p, o) => one(Number(o.size) === 8190 ? p.sram : concat(p.sram, Uint8Array.of(0x4d, 0x69))) },
 ]);
@@ -115,12 +115,12 @@ const msx = simple('msx', 'MSX (PAC / FM-PAC)', { sram: 'PAC memory' }, [
 const is3do = (b) => b.length === 32 * K && b[0] === 1 && b.slice(1, 6).every((v) => v === 0x5a);
 export const MORE = [
   fds, wii, pspSystem, pcfx, jag, ngp, msx,
-  simple('pm', 'Pokémon mini', { eeprom: 'Console EEPROM' }, [plain('eep', 'EEPROM', ['eep', 'sav'], 'PokeMini, RetroArch PokeMini (.eep), console dumps', 'eeprom', [8 * K])]),
+  simple('pm', 'Nintendo Pokémon mini', { eeprom: 'Console EEPROM' }, [plain('eep', 'EEPROM', ['eep', 'sav'], 'PokeMini, RetroArch PokeMini (.eep), console dumps', 'eeprom', [8 * K])]),
   simple('lynx', 'Atari Lynx', { eeprom: 'Cartridge EEPROM' }, [plain('eep', 'EEPROM', ['eeprom', 'eep', 'sav'], 'RetroArch Handy (.eeprom), Lynx flash carts, cartridge dumps', 'eeprom', EEP)]),
   simple('a26', 'Atari 2600', { eeprom: 'SaveKey / AtariVox memory' }, [plain('eep', 'SaveKey / AtariVox memory', ['dat', 'eep', 'bin'], 'Stella (savekey_eeprom.dat, atarivox_eeprom.dat), SaveKey dumps', 'eeprom', [32 * K], (b) => (b.length === 32 * K ? 3 : 0))]),
   simple('a78', 'Atari 7800', { hsc: 'High Score Cartridge', eeprom: 'SaveKey / AtariVox memory' }, [plain('hsc', 'High Score Cartridge', ['sav', 'srm', 'bin'], 'High Score Cartridge dumps and emulators', 'hsc', [2 * K], (b) => (b.length === 2 * K ? 3 : 0)), plain('eep', 'SaveKey / AtariVox memory', ['dat', 'eep', 'bin'], 'SaveKey and AtariVox dumps', 'eeprom', [32 * K], (b) => (b.length === 32 * K ? 2 : 0))]),
-  simple('3do', '3DO', { nvram: 'Console memory' }, [plain('nvram', 'Console memory (NVRAM)', ['srm', 'nvram', 'sav'], 'RetroArch Opera, 4DO, console dumps', 'nvram', [32 * K], (b) => (is3do(b) ? 96 : 0))]),
-  simple('neogeo', 'Neo Geo (MVS, AES, CD)', { nvram: 'MVS cabinet memory', sram: 'Cartridge RAM', card: 'Memory card', cd: 'Neo Geo CD memory' }, [
+  simple('3do', '3DO Interactive Multiplayer', { nvram: 'Console memory' }, [plain('nvram', 'Console memory (NVRAM)', ['srm', 'nvram', 'sav'], 'RetroArch Opera, 4DO, console dumps', 'nvram', [32 * K], (b) => (is3do(b) ? 96 : 0))]),
+  simple('neogeo', 'SNK Neo Geo (AES, CD, MVS)', { nvram: 'MVS cabinet memory', sram: 'Cartridge RAM', card: 'Memory card', cd: 'Neo Geo CD memory' }, [
     { ...plain('nv', 'MVS cabinet memory', ['nv', 'bin'], 'RetroArch Geolith (.nv)', 'nvram', [64 * K], (b) => (hasAt(b, 0x10, 'BACKUP RAM OK') ? 96 : b.length === 64 * K && !mvsSwapped(b) ? 3 : 0)), read: (b) => (b.length !== 64 * K ? bad('MVS cabinet memory is 64 KB.') : mvsSwapped(b) ? { parts: { nvram: swapBytes(b, 2) }, notes: ['This file had every two bytes swapped, as FinalBurn Neo and MAME store it. They were put back in order.'] } : { parts: { nvram: b } }) },
     { id: 'nvswap', name: 'MVS cabinet memory, swapped bytes', ext: ['bin', 'nv'], usedBy: 'MAME (nvram folder, file “saveram”)', kind: 'Emulator', carries: ['nvram'], detect: (b) => (b.length >= 64 * K && mvsSwapped(b) && b.length <= 80 * K && b.length !== 72 * K ? 96 : 0), read: (b) => (b.length < 64 * K ? bad('MVS cabinet memory is 64 KB.') : { parts: { nvram: swapBytes(b.slice(0, 64 * K), 2) }, notes: b.length > 64 * K ? ['The memory of an extra chip on the cartridge follows in this file. It was left out.'] : [] }), write: (p) => one(swapBytes(p.nvram, 2), ['MAME calls this file “saveram” and wants no extension. Keep a copy of the old one.']) },
     {
@@ -153,8 +153,8 @@ export const MORE = [
       },
     },
   ]),
-  simple('pcw', 'Pocket Challenge W', { sram: 'Cartridge save' }, [plain('raw', 'Raw save', ['srm', 'sav'], 'Cartridge dumpers, WonderSwan emulators', 'sram', [32 * K], (b) => (b.length === 32 * K ? 3 : 0))]),
+  simple('pcw', 'Benesse Pocket Challenge W', { sram: 'Cartridge save' }, [plain('raw', 'Raw save', ['srm', 'sav'], 'Cartridge dumpers', 'sram', [32 * K], (b) => (b.length === 32 * K ? 3 : 0))]),
   simple('loopy', 'Casio Loopy', { sram: 'Cartridge save' }, [plain('raw', 'Raw save', ['sav', 'srm'], 'Cartridge dumpers, emulators', 'sram', range(8 * K, 128 * K), (b) => (range(8 * K, 128 * K).includes(b.length) ? 2 : 0))]),
-  simple('acan', 'Super A’Can', { sram: 'Cartridge save' }, [plain('raw', 'Raw save', ['bin', 'sav'], 'Cartridge dumpers', 'sram', [32 * K], (b) => (b.length === 32 * K ? 2 : 0))]),
-  simple('leap', 'Leapster', { eeprom: 'Cartridge EEPROM', flash: 'Cartridge flash' }, [plain('eep', 'EEPROM', ['eep'], 'Cartridge dumpers', 'eeprom', [256], (b) => (b.length === 256 ? 2 : 0)), plain('fla', 'Flash', ['fla'], 'Cartridge dumpers', 'flash', [512 * K], (b) => (b.length === 512 * K ? 2 : 0))]),
+  simple('acan', 'Funtech Super A’Can', { sram: 'Cartridge save' }, [plain('raw', 'Raw save', ['bin', 'sav'], 'Cartridge dumpers', 'sram', [32 * K], (b) => (b.length === 32 * K ? 2 : 0))]),
+  simple('leap', 'LeapFrog Leapster', { eeprom: 'Cartridge EEPROM', flash: 'Cartridge flash' }, [plain('eep', 'EEPROM', ['eep'], 'Cartridge dumpers', 'eeprom', [256], (b) => (b.length === 256 ? 2 : 0)), plain('fla', 'Flash', ['fla'], 'Cartridge dumpers', 'flash', [512 * K], (b) => (b.length === 512 * K ? 2 : 0))]),
 ];

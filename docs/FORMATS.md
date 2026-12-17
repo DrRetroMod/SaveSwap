@@ -35,41 +35,117 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 
 ## Formats by system
 
-### NES / Famicom
+### 3DO Interactive Multiplayer
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
-| Raw battery save | `.srm` `.sav` | RetroArch (.srm), Mesen, FCEUX, Nestopia, EverDrive N8, cartridge dumpers | Battery save |
-| Cartridge EEPROM | `.eeprom` `.sav` `.srm` | Mesen (.eeprom), for Bandai games with an EEPROM chip | Cartridge EEPROM |
-| MiSTer | `.sav` | MiSTer NES core | Battery save |
-| Nintendo Switch Online / NES Classic | `.sram` | Switch Online NES app, NES Classic Edition | Battery save |
-| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | Battery save |
-| PocketNES (GBA) | `.esv` `.sav` `.srm` | PocketNES on GBA flash carts | Battery save |
-| Neon64 (N64) | `.srm` | Neon64 on EverDrive 64 | Battery save |
-| EverDrive 64 NES emulator | `.srm` | NES emulator built into EverDrive 64 | Battery save |
-| RetroN 5 | `.sav` | Hyperkin RetroN 5 | Battery save |
+| Console memory (NVRAM) | `.srm` `.nvram` `.sav` | RetroArch Opera, 4DO, console dumps | Console memory |
 
-### Famicom Disk System
+### Atari 2600
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
-| Disk image, no header | `.fds` `.srm` | Many emulators, FDSStick, disk dumpers | Disk with its save |
-| Disk image with fwNES header | `.fds` | Nestopia, FCEUX, Mesen | Disk with its save |
-| Disk changes, as an IPS patch | `.ips` `.sav` | Mesen (.ips), RetroArch Nestopia set to IPS | Disk with its save |
-| Disk changes, as a UPS patch | `.ups` `.sav` | RetroArch Nestopia set to UPS, Nestopia | Disk with its save |
+| SaveKey / AtariVox memory | `.dat` `.eep` `.bin` | Stella (savekey_eeprom.dat, atarivox_eeprom.dat), SaveKey dumps | SaveKey / AtariVox memory |
 
-### SNES / Super Famicom
+### Atari 7800
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
-| Raw battery save | `.srm` `.sav` `.ram` | RetroArch, Snes9x, bsnes, ares, ZSNES, SD2SNES / FXPAK, MiSTer, cartridge dumpers | Battery save |
-| Snes9x clock file | `.rtc` | Snes9x | Real-time clock |
-| bsnes and ares clock file | `.rtc` | bsnes, ares | Real-time clock |
-| Nintendo Switch Online | `.sram` | Switch Online classics apps | Battery save |
-| SNES Classic Edition | `.sram` | SNES Classic Edition (cartridge.sram) | Battery save |
-| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | Battery save |
-| Save state (read only) | `.state` `.save` | Snes9x, RetroArch Snes9x | Battery save |
-| RetroN 5 | `.sav` | Hyperkin RetroN 5 | Battery save |
+| High Score Cartridge | `.sav` `.srm` `.bin` | High Score Cartridge dumps and emulators | High Score Cartridge |
+| SaveKey / AtariVox memory | `.dat` `.eep` `.bin` | SaveKey and AtariVox dumps | SaveKey / AtariVox memory |
+
+### Atari Jaguar / Jaguar CD
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Cartridge EEPROM | `.eep` `.eeprom` `.sav` | Virtual Jaguar, BigPEmu, Jaguar GameDrive, cartridge dumpers | Cartridge EEPROM |
+| RetroArch save | `.srm` | RetroArch Virtual Jaguar | Cartridge EEPROM, CD EEPROM |
+| RetroArch CD save | `.srm` | RetroArch Virtual Jaguar (CD games) | Cartridge EEPROM, CD EEPROM, Memory Track |
+| Memory Track | `.bin` `.sav` | Memory Track cartridge dumps | Memory Track |
+
+### Atari Lynx
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| EEPROM | `.eeprom` `.eep` `.sav` | RetroArch Handy (.eeprom), Lynx flash carts, cartridge dumps | Cartridge EEPROM |
+
+### Bandai WonderSwan / Color, Benesse Pocket Challenge V2
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Raw save | `.srm` `.sav` `.save` `.eep` `.ram` `.eeprom` | RetroArch Beetle WonderSwan, Mednafen, ares (.ram / .eeprom), cartridge dumpers | Cartridge save |
+| ares clock file | `.rtc` | ares | Real-time clock |
+| MiSTer | `.sav` | MiSTer WonderSwan core | Cartridge save, Real-time clock |
+
+### Benesse Pocket Challenge W
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Raw save | `.srm` `.sav` | Cartridge dumpers | Cartridge save |
+
+### Casio Loopy
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Raw save | `.sav` `.srm` | Cartridge dumpers, emulators | Cartridge save |
+
+### Funtech Super A’Can
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Raw save | `.bin` `.sav` | Cartridge dumpers | Cartridge save |
+
+### LeapFrog Leapster
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| EEPROM | `.eep` | Cartridge dumpers | Cartridge EEPROM |
+| Flash | `.fla` | Cartridge dumpers | Cartridge flash |
+
+### Microsoft Xbox
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| UDATA folder | `.zip` | Xbox hard disk and memory units (through a file manager or FTP), xemu, save collections | Folder of save files |
+
+### Microsoft Xbox 360
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Xbox 360 save package (read only) | `.con` `.bin` `.xbsav` | Xbox 360 (Content folder on a USB stick), Horizon, Modio | Folder of save files |
+| Files inside | `.zip` | Save editors, Xenia save folders | Folder of save files |
+| Xenia folders | `.zip` | Xenia Canary and Xenia (the “content” folder) | Folder of save files |
+
+### MSX computers with PAC / FM-PAC
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| PAC file with header | `.pac` `.sram` | openMSX, blueMSX | PAC memory |
+| Raw PAC memory | `.bin` `.sav` | Memory dumps | PAC memory |
+
+### NEC PC Engine / TurboGrafx-16, with CD
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Backup RAM (2 KB) | `.srm` `.sav` `.brm` | RetroArch Beetle PCE, Mednafen, MiSTer, Turbo EverDrive | Backup RAM |
+| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | Backup RAM |
+| MiSTer with Memory Base 128 | `.sav` | MiSTer TurboGrafx-16 core with Memory Base 128 turned on | Backup RAM, Memory Base 128 |
+| Memory Base 128 alone | `.bin` | Backups of the Memory Base 128 contents | Memory Base 128 |
+
+### NEC PC-FX
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Internal memory + cartridge | `.srm` `.sav` | RetroArch Beetle PC-FX, Mednafen | Internal memory, FX-BMP cartridge |
+| Internal memory only | `.bin` `.sav` | Dumps of one memory | Internal memory |
+| FX-BMP cartridge only | `.bin` `.sav` | Dumps of one memory | FX-BMP cartridge |
+
+### Nintendo 3DS / 2DS
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Save files (Checkpoint, JKSM) | `.zip` | Checkpoint, JKSM, PKSM, save editors, and the folder Azahar and Citra open with “Open Save Data Location” | Folder of save files |
+| Azahar and Citra folders | `.zip` | Azahar, Citra, Lime3DS (the “sdmc” folder) | Folder of save files |
 
 ### Nintendo 64
 
@@ -88,7 +164,39 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 | Nintendo Switch Online | `.sram` | Switch Online N64 app | EEPROM, SRAM, FlashRAM |
 | Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | EEPROM, SRAM, FlashRAM |
 
-### Game Boy / Game Boy Color
+### Nintendo DS
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Raw save | `.sav` `.srm` | melonDS, Delta, DraStic, No$GBA (raw), TWiLight Menu++, flash carts, cartridge dumpers | Cartridge save |
+| DeSmuME | `.dsv` | DeSmuME, RetroArch DeSmuME core | Cartridge save |
+| No$GBA (read only) | `.sav` | No$GBA (its own save format) | Cartridge save |
+| Action Replay DS (read only) | `.duc` `.dss` | Action Replay DS / DSi | Cartridge save |
+
+### Nintendo Entertainment System (NES) / Famicom
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Raw battery save | `.srm` `.sav` | RetroArch (.srm), Mesen, FCEUX, Nestopia, EverDrive N8, cartridge dumpers | Battery save |
+| Cartridge EEPROM | `.eeprom` `.sav` `.srm` | Mesen (.eeprom), for Bandai games with an EEPROM chip | Cartridge EEPROM |
+| MiSTer | `.sav` | MiSTer NES core | Battery save |
+| Nintendo Switch Online / NES Classic | `.sram` | Switch Online NES app, NES Classic Edition | Battery save |
+| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | Battery save |
+| PocketNES (GBA) | `.esv` `.sav` `.srm` | PocketNES on GBA flash carts | Battery save |
+| Neon64 (N64) | `.srm` | Neon64 on EverDrive 64 | Battery save |
+| EverDrive 64 NES emulator | `.srm` | NES emulator built into EverDrive 64 | Battery save |
+| RetroN 5 | `.sav` | Hyperkin RetroN 5 | Battery save |
+
+### Nintendo Famicom Disk System
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Disk image, no header | `.fds` `.srm` | Many emulators, FDSStick, disk dumpers | Disk with its save |
+| Disk image with fwNES header | `.fds` | Nestopia, FCEUX, Mesen | Disk with its save |
+| Disk changes, as an IPS patch | `.ips` `.sav` | Mesen (.ips), RetroArch Nestopia set to IPS | Disk with its save |
+| Disk changes, as a UPS patch | `.ups` `.sav` | RetroArch Nestopia set to UPS, Nestopia | Disk with its save |
+
+### Nintendo Game Boy / Game Boy Color
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
@@ -107,7 +215,7 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 | Save state (read only) | `.state` `.save` | Gambatte, RetroArch Gambatte | Battery save |
 | RetroN 5 | `.sav` | Hyperkin RetroN 5 | Battery save |
 
-### Game Boy Advance
+### Nintendo Game Boy Advance
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
@@ -122,28 +230,7 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 | Nintendo Switch Online | `.sram` | Switch Online classics apps | Cartridge save |
 | RetroN 5 | `.sav` | Hyperkin RetroN 5 | Cartridge save |
 
-### Virtual Boy
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Raw battery save | `.srm` `.sav` | RetroArch Beetle VB, Mednafen, flash carts | Battery save |
-
-### Pokémon mini
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| EEPROM | `.eep` `.sav` | PokeMini, RetroArch PokeMini (.eep), console dumps | Console EEPROM |
-
-### Nintendo DS
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Raw save | `.sav` `.srm` | melonDS, Delta, DraStic, No$GBA (raw), TWiLight Menu++, flash carts, cartridge dumpers | Cartridge save |
-| DeSmuME | `.dsv` | DeSmuME, RetroArch DeSmuME core | Cartridge save |
-| No$GBA (read only) | `.sav` | No$GBA (its own save format) | Cartridge save |
-| Action Replay DS (read only) | `.duc` `.dss` | Action Replay DS / DSi | Cartridge save |
-
-### GameCube
+### Nintendo GameCube
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
@@ -152,25 +239,74 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 | GameShark | `.gcs` | GameCube GameShark | Memory card |
 | MaxDrive / Action Replay | `.sav` | Datel MaxDrive | Memory card |
 
-### Wii
+### Nintendo Pokémon mini
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| EEPROM | `.eep` `.sav` | PokeMini, RetroArch PokeMini (.eep), console dumps | Console EEPROM |
+
+### Nintendo Super NES (SNES) / Super Famicom
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Raw battery save | `.srm` `.sav` `.ram` | RetroArch, Snes9x, bsnes, ares, ZSNES, SD2SNES / FXPAK, MiSTer, cartridge dumpers | Battery save |
+| Snes9x clock file | `.rtc` | Snes9x | Real-time clock |
+| bsnes and ares clock file | `.rtc` | bsnes, ares | Real-time clock |
+| Nintendo Switch Online | `.sram` | Switch Online classics apps | Battery save |
+| SNES Classic Edition | `.sram` | SNES Classic Edition (cartridge.sram) | Battery save |
+| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | Battery save |
+| Save state (read only) | `.state` `.save` | Snes9x, RetroArch Snes9x | Battery save |
+| RetroN 5 | `.sav` | Hyperkin RetroN 5 | Battery save |
+
+### Nintendo Switch
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Save files (JKSV, Checkpoint) | `.zip` | JKSV, Checkpoint, save editors, and the folder Ryujinx, Eden or Citron open with “Open Save Data” | Folder of save files |
+| Ryujinx save folder | `.zip` | Ryujinx (bis/user/save/…) | Folder of save files |
+| Eden, Citron and yuzu folders | `.zip` | Eden, Citron, Suyu, Sudachi, yuzu (nand/user/save/…) | Folder of save files |
+
+### Nintendo Virtual Boy
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Raw battery save | `.srm` `.sav` | RetroArch Beetle VB, Mednafen, flash carts | Battery save |
+
+### Nintendo Wii
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
 | Wii SD card save (read only) | `.bin` | Wii (private/wii/title/…/data.bin), Dolphin import | Save files |
 | Files inside, as a .zip (write only) | `.zip` | Dolphin (NAND folder title/…/data), save editors | Save files |
 
-### Master System / Game Gear
+### Nintendo Wii U
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
-| Raw battery save | `.srm` `.sav` | RetroArch, Emulicious, Meka, EverDrive, cartridge dumpers | Battery save |
-| MiSTer | `.sav` | MiSTer SMS core | Battery save |
-| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | Battery save |
-| SMS Advance (GBA) | `.sav` `.srm` | SMS Advance on GBA flash carts | Battery save |
-| Mega SD | `.srm` | Terraonion Mega SD | Battery save |
-| RetroN 5 | `.sav` | Hyperkin RetroN 5 | Battery save |
+| Save files (common and account folders) | `.zip` | SaveMii slots, Loadiine, FTP copies, and the “user” folder inside Cemu’s “Save directory” | Folder of save files |
+| SaveMii backup | `.zip` | SaveMii on a Wii U (SD card, wiiu/backups) | Folder of save files |
+| Cemu folders | `.zip` | Cemu (the “mlc01” folder), raw copies of a Wii U’s storage | Folder of save files |
 
-### Genesis / Mega Drive / 32X
+### Sega CD / Mega-CD
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Internal memory | `.brm` `.srm` `.sav` | RetroArch Genesis Plus GX, Kega Fusion, Mega EverDrive Pro | Internal memory |
+| RAM cartridge | `.brm` `.srm` `.crm` | RetroArch Genesis Plus GX (…_cart.brm), Mega EverDrive Pro (128 KB) | RAM cartridge |
+| MiSTer | `.sav` | MiSTer Mega CD core | Internal memory, RAM cartridge |
+| PicoDrive with RAM cartridge | `.srm` `.brm` | RetroArch PicoDrive | Internal memory, RAM cartridge |
+| Mega SD | `.srm` | Terraonion Mega SD | Internal memory, RAM cartridge |
+
+### Sega Dreamcast
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| VMU image | `.bin` `.vmu` | Flycast, RetroArch Flycast, redream, VMU dumps | VMU |
+| Nexus DCM card image | `.dcm` | Nexus Memory Card | VMU |
+| Nexus DCI single save | `.dci` | Nexus Memory Card, GameFAQs saves | VMU |
+| VMS + VMI pair | `.vms` | Dreamcast web browser downloads, VMU Explorer | VMU |
+
+### Sega Genesis / Mega Drive / 32X
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
@@ -181,17 +317,18 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 | Nintendo Switch Online | `.sram` | Switch Online Genesis app | Battery SRAM, EEPROM or 16-bit save |
 | Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | Battery SRAM, EEPROM or 16-bit save |
 
-### Sega CD / Mega CD
+### Sega Master System / Game Gear
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
-| Internal memory | `.brm` `.srm` `.sav` | RetroArch Genesis Plus GX, Kega Fusion, Mega EverDrive Pro | Internal memory |
-| RAM cartridge | `.brm` `.srm` `.crm` | RetroArch Genesis Plus GX (…_cart.brm), Mega EverDrive Pro (128 KB) | RAM cartridge |
-| MiSTer | `.sav` | MiSTer Mega CD core | Internal memory, RAM cartridge |
-| PicoDrive with RAM cartridge | `.srm` `.brm` | RetroArch PicoDrive | Internal memory, RAM cartridge |
-| Mega SD | `.srm` | Terraonion Mega SD | Internal memory, RAM cartridge |
+| Raw battery save | `.srm` `.sav` | RetroArch, Emulicious, Meka, EverDrive, cartridge dumpers | Battery save |
+| MiSTer | `.sav` | MiSTer SMS core | Battery save |
+| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | Battery save |
+| SMS Advance (GBA) | `.sav` `.srm` | SMS Advance on GBA flash carts | Battery save |
+| Mega SD | `.srm` | Terraonion Mega SD | Battery save |
+| RetroN 5 | `.sav` | Hyperkin RetroN 5 | Battery save |
 
-### Saturn
+### Sega Saturn
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
@@ -206,16 +343,28 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 | Saroo cartridge memory | `.bin` | Saroo (SS_MEMS.BIN) | Internal memory, Backup cartridge |
 | Saroo per-game memory (read only) | `.bin` | Saroo (SS_SAVE.BIN) | Internal memory, Backup cartridge |
 
-### Dreamcast
+### SNK Neo Geo (AES, CD, MVS)
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
-| VMU image | `.bin` `.vmu` | Flycast, RetroArch Flycast, redream, VMU dumps | VMU |
-| Nexus DCM card image | `.dcm` | Nexus Memory Card | VMU |
-| Nexus DCI single save | `.dci` | Nexus Memory Card, GameFAQs saves | VMU |
-| VMS + VMI pair | `.vms` | Dreamcast web browser downloads, VMU Explorer | VMU |
+| MVS cabinet memory | `.nv` `.bin` | RetroArch Geolith (.nv) | MVS cabinet memory |
+| MVS cabinet memory, swapped bytes | `.bin` `.nv` | MAME (nvram folder, file “saveram”) | MVS cabinet memory |
+| MiSTer | `.sav` | MiSTer Neo Geo core | MVS cabinet memory, Memory card, Neo Geo CD memory |
+| Cartridge RAM | `.srm` | RetroArch Geolith (.srm) | Cartridge RAM |
+| Memory card | `.mcr` `.bin` | RetroArch Geolith (.mcr), MAME, FinalBurn Neo, card dumps | Memory card |
+| Neo Geo CD memory | `.srm` `.brm` | RetroArch NeoCD (.srm), RetroArch Geolith (.brm), MAME (nvram folder, file “saveram”) | Neo Geo CD memory |
+| FinalBurn Neo cabinet memory | `.fs` | FinalBurn Neo, RetroArch FinalBurn Neo (fbneo folder) | MVS cabinet memory |
+| FinalBurn Neo memory card (read only) | `.fc` | FinalBurn Neo | Memory card |
 
-### PlayStation
+### SNK Neo Geo Pocket / Color
+
+| Format | Extensions | Used by | Holds |
+|---|---|---|---|
+| Changed flash blocks | `.flash` `.srm` `.sav` | Mednafen (.flash), RetroArch Beetle NeoPop, NeoPop | Flash save |
+| Changed flash blocks for RACE | `.ngf` | RACE, RetroArch RACE | Flash save |
+| Whole flash chip | `.sav` | ares | Flash save |
+
+### Sony PlayStation
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
@@ -229,7 +378,7 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 | Raw single save (no extension) |  | MemcardRex, PS1 saves copied from a memory card | Memory card |
 | PocketStation for PS Vita | `.mcx` | PocketStation app on PS Vita | Memory card |
 
-### PlayStation 2
+### Sony PlayStation 2
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
@@ -242,199 +391,50 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 | CodeBreaker (read only) | `.cbs` | CodeBreaker | Memory card |
 | SharkPort / X-Port (read only) | `.sps` `.xps` | SharkPort, X-Port | Memory card |
 
-### PSP
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Encrypted save (as on the console) | `.bin` | PSP, PS Vita (PSP games and Adrenaline), PPSSPP | Game save data |
-| Decrypted save data | `.bin` | Save editors, cheat makers, PPSSPP with save encryption turned off | Game save data |
-
-### PC Engine / TurboGrafx-16
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Backup RAM (2 KB) | `.srm` `.sav` `.brm` | RetroArch Beetle PCE, Mednafen, MiSTer, Turbo EverDrive | Backup RAM |
-| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | Backup RAM |
-| MiSTer with Memory Base 128 | `.sav` | MiSTer TurboGrafx-16 core with Memory Base 128 turned on | Backup RAM, Memory Base 128 |
-| Memory Base 128 alone | `.bin` | Backups of the Memory Base 128 contents | Memory Base 128 |
-
-### PC-FX
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Internal memory + cartridge | `.srm` `.sav` | RetroArch Beetle PC-FX, Mednafen | Internal memory, FX-BMP cartridge |
-| Internal memory only | `.bin` `.sav` | Dumps of one memory | Internal memory |
-| FX-BMP cartridge only | `.bin` `.sav` | Dumps of one memory | FX-BMP cartridge |
-
-### WonderSwan / Color
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Raw save | `.srm` `.sav` `.save` `.eep` `.ram` `.eeprom` | RetroArch Beetle WonderSwan, Mednafen, ares (.ram / .eeprom), cartridge dumpers | Cartridge save |
-| ares clock file | `.rtc` | ares | Real-time clock |
-| MiSTer | `.sav` | MiSTer WonderSwan core | Cartridge save, Real-time clock |
-
-### Pocket Challenge W
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Raw save | `.srm` `.sav` | Cartridge dumpers, WonderSwan emulators | Cartridge save |
-
-### Nintendo 3DS
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Save files (Checkpoint, JKSM) | `.zip` | Checkpoint, JKSM, PKSM, save editors, and the folder Azahar and Citra open with “Open Save Data Location” | Folder of save files |
-| Azahar and Citra folders | `.zip` | Azahar, Citra, Lime3DS (the “sdmc” folder) | Folder of save files |
-
-### Wii U
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Save files (common and account folders) | `.zip` | SaveMii slots, Loadiine, FTP copies, and the “user” folder inside Cemu’s “Save directory” | Folder of save files |
-| SaveMii backup | `.zip` | SaveMii on a Wii U (SD card, wiiu/backups) | Folder of save files |
-| Cemu folders | `.zip` | Cemu (the “mlc01” folder), raw copies of a Wii U’s storage | Folder of save files |
-
-### Nintendo Switch
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Save files (JKSV, Checkpoint) | `.zip` | JKSV, Checkpoint, save editors, and the folder Ryujinx, Eden or Citron open with “Open Save Data” | Folder of save files |
-| Ryujinx save folder | `.zip` | Ryujinx (bis/user/save/…) | Folder of save files |
-| Eden, Citron and yuzu folders | `.zip` | Eden, Citron, Suyu, Sudachi, yuzu (nand/user/save/…) | Folder of save files |
-
-### PlayStation 3
+### Sony PlayStation 3
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
 | PS3 save (protected) | `.zip` | PS3 (PS3/SAVEDATA on a USB stick), Apollo Save Tool | Folder of save files |
 | RPCS3 save (not protected) | `.zip` | RPCS3 (dev_hdd0/home/00000001/savedata), save editors | Folder of save files |
 
-### PS Vita
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Vita3K folders | `.zip` | Vita3K (the “ux0” folder) | Folder of save files |
-| Decrypted save for a PS Vita | `.zip` | PS Vita with Apollo Save Tool (data/savegames) | Folder of save files |
-
-### PlayStation 4
+### Sony PlayStation 4
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
 | shadPS4 folders | `.zip` | shadPS4 (user/home/1000/savedata) | Folder of save files |
 | Decrypted save for a PS4 | `.zip` | PS4 with Apollo Save Tool (PS4/APOLLO on a USB stick) | Folder of save files |
 
-### Xbox
+### Sony PlayStation Portable (PSP)
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
-| UDATA folder | `.zip` | Xbox hard disk and memory units (through a file manager or FTP), xemu, save collections | Folder of save files |
+| Encrypted save (as on the console) | `.bin` | PSP, PS Vita (PSP games and Adrenaline), PPSSPP | Game save data |
+| Decrypted save data | `.bin` | Save editors, cheat makers, PPSSPP with save encryption turned off | Game save data |
 
-### Xbox 360
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Xbox 360 save package (read only) | `.con` `.bin` `.xbsav` | Xbox 360 (Content folder on a USB stick), Horizon, Modio | Folder of save files |
-| Files inside | `.zip` | Save editors, Xenia save folders | Folder of save files |
-| Xenia folders | `.zip` | Xenia Canary and Xenia (the “content” folder) | Folder of save files |
-
-### Atari Jaguar / Jaguar CD
+### Sony PlayStation Vita
 
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
-| Cartridge EEPROM | `.eep` `.eeprom` `.sav` | Virtual Jaguar, BigPEmu, Jaguar GameDrive, cartridge dumpers | Cartridge EEPROM |
-| RetroArch save | `.srm` | RetroArch Virtual Jaguar | Cartridge EEPROM, CD EEPROM |
-| RetroArch CD save | `.srm` | RetroArch Virtual Jaguar (CD games) | Cartridge EEPROM, CD EEPROM, Memory Track |
-| Memory Track | `.bin` `.sav` | Memory Track cartridge dumps | Memory Track |
-
-### Neo Geo Pocket / Color
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Changed flash blocks | `.flash` `.srm` `.sav` | Mednafen (.flash), RetroArch Beetle NeoPop, NeoPop | Flash save |
-| Changed flash blocks for RACE | `.ngf` | RACE, RetroArch RACE | Flash save |
-| Whole flash chip | `.sav` | ares | Flash save |
-
-### MSX (PAC / FM-PAC)
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| PAC file with header | `.pac` `.sram` | openMSX, blueMSX | PAC memory |
-| Raw PAC memory | `.bin` `.sav` | Memory dumps | PAC memory |
-
-### Atari Lynx
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| EEPROM | `.eeprom` `.eep` `.sav` | RetroArch Handy (.eeprom), Lynx flash carts, cartridge dumps | Cartridge EEPROM |
-
-### Atari 2600
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| SaveKey / AtariVox memory | `.dat` `.eep` `.bin` | Stella (savekey_eeprom.dat, atarivox_eeprom.dat), SaveKey dumps | SaveKey / AtariVox memory |
-
-### Atari 7800
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| High Score Cartridge | `.sav` `.srm` `.bin` | High Score Cartridge dumps and emulators | High Score Cartridge |
-| SaveKey / AtariVox memory | `.dat` `.eep` `.bin` | SaveKey and AtariVox dumps | SaveKey / AtariVox memory |
-
-### 3DO
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Console memory (NVRAM) | `.srm` `.nvram` `.sav` | RetroArch Opera, 4DO, console dumps | Console memory |
-
-### Neo Geo (MVS, AES, CD)
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| MVS cabinet memory | `.nv` `.bin` | RetroArch Geolith (.nv) | MVS cabinet memory |
-| MVS cabinet memory, swapped bytes | `.bin` `.nv` | MAME (nvram folder, file “saveram”) | MVS cabinet memory |
-| MiSTer | `.sav` | MiSTer Neo Geo core | MVS cabinet memory, Memory card, Neo Geo CD memory |
-| Cartridge RAM | `.srm` | RetroArch Geolith (.srm) | Cartridge RAM |
-| Memory card | `.mcr` `.bin` | RetroArch Geolith (.mcr), MAME, FinalBurn Neo, card dumps | Memory card |
-| Neo Geo CD memory | `.srm` `.brm` | RetroArch NeoCD (.srm), RetroArch Geolith (.brm), MAME (nvram folder, file “saveram”) | Neo Geo CD memory |
-| FinalBurn Neo cabinet memory | `.fs` | FinalBurn Neo, RetroArch FinalBurn Neo (fbneo folder) | MVS cabinet memory |
-| FinalBurn Neo memory card (read only) | `.fc` | FinalBurn Neo | Memory card |
-
-### Casio Loopy
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Raw save | `.sav` `.srm` | Cartridge dumpers, emulators | Cartridge save |
-
-### Super A’Can
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| Raw save | `.bin` `.sav` | Cartridge dumpers | Cartridge save |
-
-### Leapster
-
-| Format | Extensions | Used by | Holds |
-|---|---|---|---|
-| EEPROM | `.eep` | Cartridge dumpers | Cartridge EEPROM |
-| Flash | `.fla` | Cartridge dumpers | Cartridge flash |
+| Vita3K folders | `.zip` | Vita3K (the “ux0” folder) | Folder of save files |
+| Decrypted save for a PS Vita | `.zip` | PS Vita with Apollo Save Tool (data/savegames) | Folder of save files |
 
 ## Formats that need console keys
 
-- NES / Famicom: Wii Virtual Console
-- SNES / Super Famicom: Wii Virtual Console
+- NEC PC Engine / TurboGrafx-16, with CD: Wii Virtual Console
 - Nintendo 64: Wii Virtual Console
-- Wii: Wii SD card save
-- Master System / Game Gear: Wii Virtual Console
-- Genesis / Mega Drive / 32X: Wii Virtual Console
-- PlayStation: PSP / Vita virtual card
-- PlayStation: PS3 single save
-- PlayStation: PocketStation for PS Vita
-- PlayStation 2: PS3 single save
-- PlayStation 2: CodeBreaker
-- PSP: Encrypted save (as on the console)
-- PC Engine / TurboGrafx-16: Wii Virtual Console
-- PlayStation 3: PS3 save (protected)
+- Nintendo Entertainment System (NES) / Famicom: Wii Virtual Console
+- Nintendo Super NES (SNES) / Super Famicom: Wii Virtual Console
+- Nintendo Wii: Wii SD card save
+- Sega Genesis / Mega Drive / 32X: Wii Virtual Console
+- Sega Master System / Game Gear: Wii Virtual Console
+- Sony PlayStation: PSP / Vita virtual card
+- Sony PlayStation: PS3 single save
+- Sony PlayStation: PocketStation for PS Vita
+- Sony PlayStation 2: PS3 single save
+- Sony PlayStation 2: CodeBreaker
+- Sony PlayStation 3: PS3 save (protected)
+- Sony PlayStation Portable (PSP): Encrypted save (as on the console)
 
 These are locked or signed with keys that belong to the console's maker, or to CodeBreaker. SaveSwap does not include them. Add your own key file under Formats, Console keys. Opening `.vmp` and `.psv` files works without keys.
 

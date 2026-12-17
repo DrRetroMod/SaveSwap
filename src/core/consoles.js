@@ -1,6 +1,7 @@
-// The console list in the README: company first. One app entry can cover several consoles; `only` then says which of its formats each one uses.
+// Every console by company, for the Formats tab and the README. One app entry can cover several consoles; `only` then says which of its formats each one uses.
 // Where a format is not known to work for one of them, it is left out of that console’s row.
 const c = (id, name, only) => ({ id, name, only });
+export const formatsOf = (entry, sys) => sys.formats.filter((f) => !entry.only || entry.only.includes(f.id));
 export const CONSOLES = [
   c('3do', '3DO Interactive Multiplayer'),
   c('a26', 'Atari 2600'), c('a78', 'Atari 7800'), c('jag', 'Atari Jaguar', ['eep', 'srm']), c('jag', 'Atari Jaguar CD', ['cdsrm', 'mt']), c('lynx', 'Atari Lynx'),

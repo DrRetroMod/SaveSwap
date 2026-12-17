@@ -1,6 +1,6 @@
 // Writes docs/FORMATS.md from the same registry the app uses, so the two cannot disagree.
 import { writeFileSync } from 'node:fs';
-import { SYSTEMS } from '../src/core/systems.js';
+import { SYSTEMS_AZ as SYSTEMS } from '../src/core/systems.js';
 import { counts } from './audit.mjs';
 
 const cell = (s) => String(s).replace(/\|/g, '\\|');

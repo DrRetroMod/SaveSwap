@@ -19,27 +19,27 @@
 
 ## Only read
 
-- **NES / Famicom, Wii Virtual Console:** A Wii only accepts saves signed by a Wii, so this app can only read these.
-- **SNES / Super Famicom, Wii Virtual Console:** A Wii only accepts saves signed by a Wii, so this app can only read these.
+- **Microsoft Xbox 360, Xbox 360 save package:** An Xbox 360 only accepts saves signed with a console’s private key, so this app can only read these.
+- **NEC PC Engine / TurboGrafx-16, with CD, Wii Virtual Console:** A Wii only accepts saves signed by a Wii, so this app can only read these.
 - **Nintendo 64, Wii Virtual Console:** A Wii only accepts saves signed by a Wii, so this app can only read these.
-- **Game Boy Advance, Old VBA-Next / gpSP combined save:** Current cores load the raw save, so there is no reason to write this one.
-- **Game Boy Advance, GameShark SP:** Parts of this header are undocumented, so this app can only read it.
 - **Nintendo DS, No$GBA:** No$GBA also loads raw saves, so convert to Raw save instead.
 - **Nintendo DS, Action Replay DS:** The header ties each file to one game, so this app can only read it.
-- **Wii, Wii SD card save:** A Wii only accepts saves signed by a Wii, so this app can only read these.
-- **Master System / Game Gear, Wii Virtual Console:** A Wii only accepts saves signed by a Wii, so this app can only read these.
-- **Genesis / Mega Drive / 32X, Wii Virtual Console:** A Wii only accepts saves signed by a Wii, so this app can only read these.
-- **Saturn, Saroo per-game memory:** Saroo ties each game’s slot to its disc, so this app only reads this file. Saroo can copy saves in from SS_MEMS.BIN.
-- **PlayStation 2, CodeBreaker:** Use the EMS .psu save instead. Save managers on the PS2 and PCSX2 read it.
-- **PlayStation 2, SharkPort / X-Port:** Use the EMS .psu save instead. Save managers on the PS2 and PCSX2 read it.
-- **PC Engine / TurboGrafx-16, Wii Virtual Console:** A Wii only accepts saves signed by a Wii, so this app can only read these.
-- **Xbox 360, Xbox 360 save package:** An Xbox 360 only accepts saves signed with a console’s private key, so this app can only read these.
-- **Neo Geo (MVS, AES, CD), FinalBurn Neo memory card:** FinalBurn Neo also opens the plain memory card file. Use that one.
+- **Nintendo Entertainment System (NES) / Famicom, Wii Virtual Console:** A Wii only accepts saves signed by a Wii, so this app can only read these.
+- **Nintendo Game Boy Advance, Old VBA-Next / gpSP combined save:** Current cores load the raw save, so there is no reason to write this one.
+- **Nintendo Game Boy Advance, GameShark SP:** Parts of this header are undocumented, so this app can only read it.
+- **Nintendo Super NES (SNES) / Super Famicom, Wii Virtual Console:** A Wii only accepts saves signed by a Wii, so this app can only read these.
+- **Nintendo Wii, Wii SD card save:** A Wii only accepts saves signed by a Wii, so this app can only read these.
+- **Sega Genesis / Mega Drive / 32X, Wii Virtual Console:** A Wii only accepts saves signed by a Wii, so this app can only read these.
+- **Sega Master System / Game Gear, Wii Virtual Console:** A Wii only accepts saves signed by a Wii, so this app can only read these.
+- **Sega Saturn, Saroo per-game memory:** Saroo ties each game’s slot to its disc, so this app only reads this file. Saroo can copy saves in from SS_MEMS.BIN.
+- **SNK Neo Geo (AES, CD, MVS), FinalBurn Neo memory card:** FinalBurn Neo also opens the plain memory card file. Use that one.
+- **Sony PlayStation 2, CodeBreaker:** Use the EMS .psu save instead. Save managers on the PS2 and PCSX2 read it.
+- **Sony PlayStation 2, SharkPort / X-Port:** Use the EMS .psu save instead. Save managers on the PS2 and PCSX2 read it.
 
 ## Protected saves
 
 - PS Vita, PS4 and Switch saves must be decrypted on the console first. PS5, Xbox One and newer are not supported.
-- These need console keys, which do not come with the app: NES / Famicom “Wii Virtual Console”, SNES / Super Famicom “Wii Virtual Console”, Nintendo 64 “Wii Virtual Console”, Wii “Wii SD card save”, Master System / Game Gear “Wii Virtual Console”, Genesis / Mega Drive / 32X “Wii Virtual Console”, PlayStation “PSP / Vita virtual card”, PlayStation “PS3 single save”, PlayStation “PocketStation for PS Vita”, PlayStation 2 “PS3 single save”, PlayStation 2 “CodeBreaker”, PSP “Encrypted save (as on the console)”, PC Engine / TurboGrafx-16 “Wii Virtual Console”, PlayStation 3 “PS3 save (protected)”. Opening `.vmp` and `.psv` files works without. Add your own key file under Formats, Console keys.
+- These need console keys, which do not come with the app: NEC PC Engine / TurboGrafx-16, with CD “Wii Virtual Console”, Nintendo 64 “Wii Virtual Console”, Nintendo Entertainment System (NES) / Famicom “Wii Virtual Console”, Nintendo Super NES (SNES) / Super Famicom “Wii Virtual Console”, Nintendo Wii “Wii SD card save”, Sega Genesis / Mega Drive / 32X “Wii Virtual Console”, Sega Master System / Game Gear “Wii Virtual Console”, Sony PlayStation “PSP / Vita virtual card”, Sony PlayStation “PS3 single save”, Sony PlayStation “PocketStation for PS Vita”, Sony PlayStation 2 “PS3 single save”, Sony PlayStation 2 “CodeBreaker”, Sony PlayStation 3 “PS3 save (protected)”, Sony PlayStation Portable (PSP) “Encrypted save (as on the console)”. Opening `.vmp` and `.psv` files works without. Add your own key file under Formats, Console keys.
 - PS3 and many PSP saves also need the game’s own key.
 
 ## Other
