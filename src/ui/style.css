@@ -68,8 +68,8 @@ details.con>summary:hover{background:var(--soft)}details.con h3{margin:0;flex:1}
 .theme{display:flex;align-items:center;gap:8px;color:var(--dim)}.theme select{color:var(--ink)}
 @media(max-width:480px){header{padding:10px;gap:8px 12px}.theme{flex-direction:column;align-items:flex-start;gap:0;font-size:11px;line-height:1.2}.theme select{font-size:15px;min-height:30px;padding:2px 6px}}
 #splash{display:none}
-#splash.on{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--bg);animation:gone .3s 1.2s ease-out both}
-#splash b{font-size:30px;line-height:1.2;letter-spacing:-.01em}#splash svg{border-radius:25px}[data-theme=dark] #splash svg{box-shadow:0 0 0 1px var(--line)}
+#splash.on{position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;gap:clamp(14px,3.4vw,36px);background:var(--bg);animation:gone .3s 1.2s ease-out both}
+#splash b{font-size:clamp(34px,11.5vw,112px);line-height:1;letter-spacing:-.02em}#splash svg{width:clamp(60px,19vw,180px);height:auto;flex:none;border-radius:22%}[data-theme=dark] #splash svg{box-shadow:0 0 0 1px var(--line)}
 #splash.on svg{animation:arrive .45s cubic-bezier(.2,.8,.3,1) both}
 @keyframes gone{to{opacity:0;visibility:hidden}}@keyframes arrive{from{transform:scale(.86)}}
 @media(prefers-color-scheme:dark){html:not([data-theme=light]) #splash svg{box-shadow:0 0 0 1px var(--line)}}
