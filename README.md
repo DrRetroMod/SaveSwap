@@ -3,7 +3,7 @@
 > [!WARNING]
 > **SaveSwap is in alpha.** Results can be wrong, and most formats have not been tried in an emulator or on a console yet. **Always back up your saves before you convert them.** Do this with every version, also after the full release.
 
-Converts and edits game saves for 42 consoles and handhelds: emulator saves, cartridge dumps, memory cards, flash carts and official re-releases. It reads what is inside a file, then offers only the formats that the same console uses. Your saves stay on your device, and the file you open is never changed.
+Converts and edits game saves for 52 consoles and handhelds: emulator saves, cartridge dumps, memory cards, flash carts and official re-releases. It reads what is inside a file, then offers only the formats that the same console uses. Your saves stay on your device, and the file you open is never changed.
 
 **[See every supported console and save type](#supported-consoles-and-save-types)** · [Download](#download) · [Console keys](#console-keys) · [Sources](#sources) · [Licence](#licence)
 
@@ -68,52 +68,62 @@ Add one entry to its console in `src/core/systems.js` (or `systems-more.js` for 
 ## Supported consoles and save types
 
 <!-- list: npm run docs -->
-42 consoles and 174 save types.
+52 consoles and 174 save types, in alphabetical order by company. Some consoles share save types.
 
 | Console | Save types |
 |---|---|
-| **NES / Famicom** | Raw battery save (.srm, .sav) · Cartridge EEPROM (.eeprom, .sav, .srm) · MiSTer (.sav) · Nintendo Switch Online / NES Classic (.sram) · Wii Virtual Console (.bin) ¹ ³ · PocketNES (GBA) (.esv, .sav, .srm) · Neon64 (N64) (.srm) · EverDrive 64 NES emulator (.srm) · RetroN 5 (.sav) |
-| **Famicom Disk System** | Disk image, no header (.fds, .srm) · Disk image with fwNES header (.fds) · Disk changes, as an IPS patch (.ips, .sav) · Disk changes, as a UPS patch (.ups, .sav) |
-| **SNES / Super Famicom** | Raw battery save (.srm, .sav, .ram) · Snes9x clock file (.rtc) · bsnes and ares clock file (.rtc) · Nintendo Switch Online (.sram) · SNES Classic Edition (.sram) · Wii Virtual Console (.bin) ¹ ³ · Save state (.state, .save) ¹ · RetroN 5 (.sav) |
-| **Nintendo 64** | RetroArch combined save (.srm) · EEPROM (.eep, .sav, .eeprom) · SRAM, emulator byte order (.sra) · SRAM, cartridge byte order (.sra, .768, .ram) · FlashRAM, emulator byte order (.fla) · FlashRAM, cartridge byte order (.fla, .flash) · Controller Pak (.mpk, .pak) · Four Controller Paks in one file (.mpk) · MiSTer Controller Pak (.cpk) · DexDrive (.n64) · Nintendo Switch Online (.sram) · Wii Virtual Console (.bin) ¹ ³ |
-| **Game Boy / Game Boy Color** | Raw battery save (no clock) (.srm, .sav, .ram) · Battery save + 48-byte clock (.sav) · Battery save + 44-byte clock (.sav) · RetroArch clock file (.rtc) · Gambatte clock file (.rtc) · Mesen clock file (.rtc) · ares clock file (.rtc) · MiSTer save with clock (.sav) · Battery save + other clock data (.sav) · Nintendo Switch Online (.sram) · Goomba (GBA) (.esv, .srm, .sav) · GB64 (N64) (.fla) · Save state (.state, .save) ¹ · RetroN 5 (.sav) |
-| **Game Boy Advance** | Raw cartridge save (.srm, .sav) · Mesen clock file (.rtc) · mGBA save + clock (.sav) · Old VBA-Next / gpSP combined save (.srm) ¹ · MiSTer (.sav) · GameShark / SharkPort (.sps, .xps) · GameShark SP (.gsv) ¹ · Save state (.state, .save) ¹ · Nintendo Switch Online (.sram) · RetroN 5 (.sav) |
-| **Virtual Boy** | Raw battery save (.srm, .sav) |
-| **Pokémon mini** | EEPROM (.eep, .sav) |
-| **Nintendo DS** | Raw save (.sav, .srm) · DeSmuME (.dsv) · No$GBA (.sav) ¹ · Action Replay DS (.duc, .dss) ¹ |
-| **GameCube** | Memory card image (.raw, .gcp, .bin) · GCI single save (.gci) · GameShark (.gcs) · MaxDrive / Action Replay (.sav) |
-| **Wii** | Wii SD card save (.bin) ¹ ³ · Files inside, as a .zip (.zip) ² |
-| **Master System / Game Gear** | Raw battery save (.srm, .sav) · MiSTer (.sav) · Wii Virtual Console (.bin) ¹ ³ · SMS Advance (GBA) (.sav, .srm) · Mega SD (.srm) · RetroN 5 (.sav) |
-| **Genesis / Mega Drive / 32X** | Raw save, 16-bit layout (.srm, .sav) · MiSTer (.sav) · Mega SD (.srm) · Raw save, 8-bit layout (.sram, .ram, .eeprom, .srm) · Nintendo Switch Online (.sram) · Wii Virtual Console (.bin) ¹ ³ |
-| **Sega CD / Mega CD** | Internal memory (.brm, .srm, .sav) · RAM cartridge (.brm, .srm, .crm) · MiSTer (.sav) · PicoDrive with RAM cartridge (.srm, .brm) · Mega SD (.srm) |
-| **Saturn** | Internal memory, raw (.bkr, .srm, .bin) · Internal memory, 16-bit layout (.ram, .bin, .srm) · YabaSanshiro (.bin, .srm) · Backup cartridge, raw (.bcr, .bin) · Backup cartridge, gzip (.bcr) · Backup cartridge, 16-bit layout (.ram, .bin) · MiSTer (.sav) · BUP single save (.bup) · Saroo cartridge memory (.bin) · Saroo per-game memory (.bin) ¹ |
-| **Dreamcast** | VMU image (.bin, .vmu) · Nexus DCM card image (.dcm) · Nexus DCI single save (.dci) · VMS + VMI pair (.vms) |
-| **PlayStation** | Memory card image (.mcr, .mcd, .srm, .mc) · DexDrive (.gme) · PSP / Vita virtual card (.vmp) ³ · Connectix VGS (.mem, .vgs) · PS3 single save (.psv) ³ · MCS single save (.mcs, .ps1) · Action Replay / Smart Link single save (.psx, .mcb) · Raw single save (no extension) · PocketStation for PS Vita (.mcx) ³ |
-| **PlayStation 2** | Card image with ECC (.ps2, .bin, .vm2) · Card image without ECC (.bin, .mcd, .mc2, .ps2) · PCSX2 folder memory card (.zip) · EMS single save (.psu) · PS3 single save (.psv) ³ · Action Replay Max (.max, .pws) · CodeBreaker (.cbs) ¹ ³ · SharkPort / X-Port (.sps, .xps) ¹ |
-| **PSP** | Encrypted save (as on the console) (.bin) ³ · Decrypted save data (.bin) |
-| **PC Engine / TurboGrafx-16** | Backup RAM (2 KB) (.srm, .sav, .brm) · Wii Virtual Console (.bin) ¹ ³ · MiSTer with Memory Base 128 (.sav) · Memory Base 128 alone (.bin) |
-| **PC-FX** | Internal memory + cartridge (.srm, .sav) · Internal memory only (.bin, .sav) · FX-BMP cartridge only (.bin, .sav) |
-| **WonderSwan / Color** | Raw save (.srm, .sav, .save, .eep) · ares clock file (.rtc) · MiSTer (.sav) |
-| **Pocket Challenge W** | Raw save (.srm, .sav) |
-| **Nintendo 3DS** | Save files (Checkpoint, JKSM) (.zip) · Azahar and Citra folders (.zip) |
-| **Wii U** | Save files (common and account folders) (.zip) · SaveMii backup (.zip) · Cemu folders (.zip) |
-| **Nintendo Switch** | Save files (JKSV, Checkpoint) (.zip) · Ryujinx save folder (.zip) · Eden, Citron and yuzu folders (.zip) |
-| **PlayStation 3** | PS3 save (protected) (.zip) ³ · RPCS3 save (not protected) (.zip) |
-| **PS Vita** | Vita3K folders (.zip) · Decrypted save for a PS Vita (.zip) |
-| **PlayStation 4** | shadPS4 folders (.zip) · Decrypted save for a PS4 (.zip) |
-| **Xbox** | UDATA folder (.zip) |
-| **Xbox 360** | Xbox 360 save package (.con, .bin, .xbsav) ¹ · Files inside (.zip) · Xenia folders (.zip) |
-| **Atari Jaguar / Jaguar CD** | Cartridge EEPROM (.eep, .eeprom, .sav) · RetroArch save (.srm) · RetroArch CD save (.srm) · Memory Track (.bin, .sav) |
-| **Neo Geo Pocket / Color** | Changed flash blocks (.flash, .srm, .sav) · Changed flash blocks for RACE (.ngf) · Whole flash chip (.sav) |
-| **MSX (PAC / FM-PAC)** | PAC file with header (.pac, .sram) · Raw PAC memory (.bin, .sav) |
-| **Atari Lynx** | EEPROM (.eeprom, .eep, .sav) |
+| **3DO Interactive Multiplayer** | Console memory (NVRAM) (.srm, .nvram, .sav) |
 | **Atari 2600** | SaveKey / AtariVox memory (.dat, .eep, .bin) |
 | **Atari 7800** | High Score Cartridge (.sav, .srm, .bin) · SaveKey / AtariVox memory (.dat, .eep, .bin) |
-| **3DO** | Console memory (NVRAM) (.srm, .nvram, .sav) |
-| **Neo Geo (MVS, AES, CD)** | MVS cabinet memory (.nv, .bin) · MVS cabinet memory, swapped bytes (.bin, .nv) · MiSTer (.sav) · Cartridge RAM (.srm) · Memory card (.mcr, .bin) · Neo Geo CD memory (.srm, .brm) · FinalBurn Neo cabinet memory (.fs) · FinalBurn Neo memory card (.fc) ¹ |
+| **Atari Jaguar** | Cartridge EEPROM (.eep, .eeprom, .sav) · RetroArch save (.srm) |
+| **Atari Jaguar CD** | RetroArch CD save (.srm) · Memory Track (.bin, .sav) |
+| **Atari Lynx** | EEPROM (.eeprom, .eep, .sav) |
+| **Bandai WonderSwan** | Raw save (.srm, .sav, .save, .eep) · ares clock file (.rtc) · MiSTer (.sav) |
+| **Bandai WonderSwan Color / SwanCrystal** | Raw save (.srm, .sav, .save, .eep) · ares clock file (.rtc) · MiSTer (.sav) |
+| **Benesse Pocket Challenge V2** | Raw save (.srm, .sav, .save, .eep) · MiSTer (.sav) |
+| **Benesse Pocket Challenge W** | Raw save (.srm, .sav) |
 | **Casio Loopy** | Raw save (.sav, .srm) |
-| **Super A’Can** | Raw save (.bin, .sav) |
-| **Leapster** | EEPROM (.eep) · Flash (.fla) |
+| **Funtech Super A’Can** | Raw save (.bin, .sav) |
+| **LeapFrog Leapster** | EEPROM (.eep) · Flash (.fla) |
+| **Microsoft Xbox** | UDATA folder (.zip) |
+| **Microsoft Xbox 360** | Xbox 360 save package (.con, .bin, .xbsav) ¹ · Files inside (.zip) · Xenia folders (.zip) |
+| **MSX computers with PAC / FM-PAC** | PAC file with header (.pac, .sram) · Raw PAC memory (.bin, .sav) |
+| **NEC PC Engine / TurboGrafx-16** | Backup RAM (2 KB) (.srm, .sav, .brm) · Wii Virtual Console (.bin) ¹ ³ |
+| **NEC PC Engine CD / TurboGrafx-CD** | Backup RAM (2 KB) (.srm, .sav, .brm) · Wii Virtual Console (.bin) ¹ ³ · MiSTer with Memory Base 128 (.sav) · Memory Base 128 alone (.bin) |
+| **NEC PC-FX** | Internal memory + cartridge (.srm, .sav) · Internal memory only (.bin, .sav) · FX-BMP cartridge only (.bin, .sav) |
+| **Nintendo 3DS / 2DS** | Save files (Checkpoint, JKSM) (.zip) · Azahar and Citra folders (.zip) |
+| **Nintendo 64** | RetroArch combined save (.srm) · EEPROM (.eep, .sav, .eeprom) · SRAM, emulator byte order (.sra) · SRAM, cartridge byte order (.sra, .768, .ram) · FlashRAM, emulator byte order (.fla) · FlashRAM, cartridge byte order (.fla, .flash) · Controller Pak (.mpk, .pak) · Four Controller Paks in one file (.mpk) · MiSTer Controller Pak (.cpk) · DexDrive (.n64) · Nintendo Switch Online (.sram) · Wii Virtual Console (.bin) ¹ ³ |
+| **Nintendo DS** | Raw save (.sav, .srm) · DeSmuME (.dsv) · No$GBA (.sav) ¹ · Action Replay DS (.duc, .dss) ¹ |
+| **Nintendo Entertainment System (NES) / Famicom** | Raw battery save (.srm, .sav) · Cartridge EEPROM (.eeprom, .sav, .srm) · MiSTer (.sav) · Nintendo Switch Online / NES Classic (.sram) · Wii Virtual Console (.bin) ¹ ³ · PocketNES (GBA) (.esv, .sav, .srm) · Neon64 (N64) (.srm) · EverDrive 64 NES emulator (.srm) · RetroN 5 (.sav) |
+| **Nintendo Famicom Disk System** | Disk image, no header (.fds, .srm) · Disk image with fwNES header (.fds) · Disk changes, as an IPS patch (.ips, .sav) · Disk changes, as a UPS patch (.ups, .sav) |
+| **Nintendo Game Boy** | Raw battery save (no clock) (.srm, .sav, .ram) · Battery save + 48-byte clock (.sav) · Battery save + 44-byte clock (.sav) · RetroArch clock file (.rtc) · Gambatte clock file (.rtc) · Mesen clock file (.rtc) · ares clock file (.rtc) · MiSTer save with clock (.sav) · Battery save + other clock data (.sav) · Nintendo Switch Online (.sram) · Goomba (GBA) (.esv, .srm, .sav) · GB64 (N64) (.fla) · Save state (.state, .save) ¹ · RetroN 5 (.sav) |
+| **Nintendo Game Boy Advance** | Raw cartridge save (.srm, .sav) · Mesen clock file (.rtc) · mGBA save + clock (.sav) · Old VBA-Next / gpSP combined save (.srm) ¹ · MiSTer (.sav) · GameShark / SharkPort (.sps, .xps) · GameShark SP (.gsv) ¹ · Save state (.state, .save) ¹ · Nintendo Switch Online (.sram) · RetroN 5 (.sav) |
+| **Nintendo Game Boy Color** | Raw battery save (no clock) (.srm, .sav, .ram) · Battery save + 48-byte clock (.sav) · Battery save + 44-byte clock (.sav) · RetroArch clock file (.rtc) · Gambatte clock file (.rtc) · Mesen clock file (.rtc) · ares clock file (.rtc) · MiSTer save with clock (.sav) · Battery save + other clock data (.sav) · Nintendo Switch Online (.sram) · Goomba (GBA) (.esv, .srm, .sav) · GB64 (N64) (.fla) · Save state (.state, .save) ¹ · RetroN 5 (.sav) |
+| **Nintendo GameCube** | Memory card image (.raw, .gcp, .bin) · GCI single save (.gci) · GameShark (.gcs) · MaxDrive / Action Replay (.sav) |
+| **Nintendo Pokémon mini** | EEPROM (.eep, .sav) |
+| **Nintendo Super NES (SNES) / Super Famicom** | Raw battery save (.srm, .sav, .ram) · Snes9x clock file (.rtc) · bsnes and ares clock file (.rtc) · Nintendo Switch Online (.sram) · SNES Classic Edition (.sram) · Wii Virtual Console (.bin) ¹ ³ · Save state (.state, .save) ¹ · RetroN 5 (.sav) |
+| **Nintendo Switch** | Save files (JKSV, Checkpoint) (.zip) · Ryujinx save folder (.zip) · Eden, Citron and yuzu folders (.zip) |
+| **Nintendo Virtual Boy** | Raw battery save (.srm, .sav) |
+| **Nintendo Wii** | Wii SD card save (.bin) ¹ ³ · Files inside, as a .zip (.zip) ² |
+| **Nintendo Wii U** | Save files (common and account folders) (.zip) · SaveMii backup (.zip) · Cemu folders (.zip) |
+| **Sega 32X** | Raw save, 16-bit layout (.srm, .sav) · MiSTer (.sav) · Raw save, 8-bit layout (.sram, .ram, .eeprom, .srm) |
+| **Sega CD / Mega-CD** | Internal memory (.brm, .srm, .sav) · RAM cartridge (.brm, .srm, .crm) · MiSTer (.sav) · PicoDrive with RAM cartridge (.srm, .brm) · Mega SD (.srm) |
+| **Sega Dreamcast** | VMU image (.bin, .vmu) · Nexus DCM card image (.dcm) · Nexus DCI single save (.dci) · VMS + VMI pair (.vms) |
+| **Sega Game Gear** | Raw battery save (.srm, .sav) · MiSTer (.sav) · SMS Advance (GBA) (.sav, .srm) · RetroN 5 (.sav) |
+| **Sega Genesis / Mega Drive** | Raw save, 16-bit layout (.srm, .sav) · MiSTer (.sav) · Mega SD (.srm) · Raw save, 8-bit layout (.sram, .ram, .eeprom, .srm) · Nintendo Switch Online (.sram) · Wii Virtual Console (.bin) ¹ ³ |
+| **Sega Master System** | Raw battery save (.srm, .sav) · MiSTer (.sav) · Wii Virtual Console (.bin) ¹ ³ · SMS Advance (GBA) (.sav, .srm) · Mega SD (.srm) · RetroN 5 (.sav) |
+| **Sega Saturn** | Internal memory, raw (.bkr, .srm, .bin) · Internal memory, 16-bit layout (.ram, .bin, .srm) · YabaSanshiro (.bin, .srm) · Backup cartridge, raw (.bcr, .bin) · Backup cartridge, gzip (.bcr) · Backup cartridge, 16-bit layout (.ram, .bin) · MiSTer (.sav) · BUP single save (.bup) · Saroo cartridge memory (.bin) · Saroo per-game memory (.bin) ¹ |
+| **SNK Neo Geo AES** | MiSTer (.sav) · Memory card (.mcr, .bin) · FinalBurn Neo memory card (.fc) ¹ |
+| **SNK Neo Geo CD** | MiSTer (.sav) · Neo Geo CD memory (.srm, .brm) |
+| **SNK Neo Geo MVS** | MVS cabinet memory (.nv, .bin) · MVS cabinet memory, swapped bytes (.bin, .nv) · MiSTer (.sav) · Cartridge RAM (.srm) · Memory card (.mcr, .bin) · FinalBurn Neo cabinet memory (.fs) · FinalBurn Neo memory card (.fc) ¹ |
+| **SNK Neo Geo Pocket** | Changed flash blocks (.flash, .srm, .sav) · Changed flash blocks for RACE (.ngf) · Whole flash chip (.sav) |
+| **SNK Neo Geo Pocket Color** | Changed flash blocks (.flash, .srm, .sav) · Changed flash blocks for RACE (.ngf) · Whole flash chip (.sav) |
+| **Sony PlayStation** | Memory card image (.mcr, .mcd, .srm, .mc) · DexDrive (.gme) · PSP / Vita virtual card (.vmp) ³ · Connectix VGS (.mem, .vgs) · PS3 single save (.psv) ³ · MCS single save (.mcs, .ps1) · Action Replay / Smart Link single save (.psx, .mcb) · Raw single save (no extension) · PocketStation for PS Vita (.mcx) ³ |
+| **Sony PlayStation 2** | Card image with ECC (.ps2, .bin, .vm2) · Card image without ECC (.bin, .mcd, .mc2, .ps2) · PCSX2 folder memory card (.zip) · EMS single save (.psu) · PS3 single save (.psv) ³ · Action Replay Max (.max, .pws) · CodeBreaker (.cbs) ¹ ³ · SharkPort / X-Port (.sps, .xps) ¹ |
+| **Sony PlayStation 3** | PS3 save (protected) (.zip) ³ · RPCS3 save (not protected) (.zip) |
+| **Sony PlayStation 4** | shadPS4 folders (.zip) · Decrypted save for a PS4 (.zip) |
+| **Sony PlayStation Portable (PSP)** | Encrypted save (as on the console) (.bin) ³ · Decrypted save data (.bin) |
+| **Sony PlayStation Vita** | Vita3K folders (.zip) · Decrypted save for a PS Vita (.zip) |
 
 ¹ Can be opened but not written. ² Can be written but not opened. ³ Needs [console keys](#console-keys).
 <!-- /list -->

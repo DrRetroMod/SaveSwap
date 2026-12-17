@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { SYSTEMS } from '../src/core/systems.js';
 import { ADDED, COMMITS, CROSS, LICENCES, SAMPLE, SOURCES } from './evidence.mjs';
+import { CONSOLES } from './consoles.mjs';
 
 const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
 const table = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.map(cell).join(' | ')} |`), ''].join('\n');
@@ -214,9 +215,13 @@ ${table(['Work', 'Why, and what is missing'], later)}
 ## Looked at and left out
 
 ${table(['Platform', 'Reason'], not)}`);
-const start = '<!-- list: npm run docs -->'; const end = '<!-- /list -->'; const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+const start = '<!-- list: npm run docs -->'; const end = '<!-- /list -->'; const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/game saves for \d+ consoles/, `game saves for ${CONSOLES.length} consoles`);
+// Every console and format of the app must be in the list, and the list may only name ones the app has.
+for (const c of CONSOLES) { const s = SYSTEMS.find((x) => x.id === c.id); const no = s ? (c.only || []).filter((id) => !s.formats.some((f) => f.id === id)) : [c.id]; if (no.length) throw new Error(`docs/consoles.mjs: ${c.name} names ${no.join(', ')}, which the app does not have`); }
+for (const { s, f } of all) if (!CONSOLES.some((c) => c.id === s.id && (!c.only || c.only.includes(f.id)))) throw new Error(`docs/consoles.mjs: ${s.name} “${f.name}” is missing`);
+const listed = (c) => ({ formats: SYSTEMS.find((s) => s.id === c.id).formats.filter((f) => !c.only || c.only.includes(f.id)) });
 const types = (s) => s.formats.map((f) => `${f.name}${f.ext.length ? ` (${f.ext.slice(0, 4).map((e) => `.${e}`).join(', ')})` : ''}${f.readOnly ? ' ¹' : f.writeOnly ? ' ²' : ''}${f.keys ? ' ³' : ''}`).join(' · ');
 const projects = Object.keys(COMMITS).map((r) => `[${r.split('/')[1]}](https://github.com/${r})${LICENCES[r] ? ` (${LICENCES[r]})` : ''}`).join(', ');
 const fill = (t, a, b, body) => { const i = t.indexOf(a); const j = t.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`README.md has no ${a}`); return `${t.slice(0, i + a.length)}\n${body}\n${t.slice(j)}`; };
-writeFileSync(new URL('../README.md', import.meta.url), fill(fill(readme, start, end, `${SYSTEMS.length} consoles and ${all.length} save types.\n\n${table(['Console', 'Save types'], SYSTEMS.map((s) => [`**${s.name}**`, types(s)]))}\n¹ Can be opened but not written. ² Can be written but not opened. ³ Needs [console keys](#console-keys).`), '<!-- projects -->', '<!-- /projects -->', projects));
+writeFileSync(new URL('../README.md', import.meta.url), fill(fill(readme, start, end, `${CONSOLES.length} consoles and ${all.length} save types, in alphabetical order by company. Some consoles share save types.\n\n${table(['Console', 'Save types'], CONSOLES.map((c) => [`**${c.name}**`, types(listed(c))]))}\n¹ Can be opened but not written. ² Can be written but not opened. ³ Needs [console keys](#console-keys).`), '<!-- projects -->', '<!-- /projects -->', projects));
 export const counts = { consoles: SYSTEMS.length, formats: all.length, pairs, soft: soft.length, hard: hard.length, sampled: all.filter(sampled).length, tests, projects: Object.keys(COMMITS).length };
