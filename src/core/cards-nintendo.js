@@ -1,4 +1,4 @@
-import { SaveError, concat, filled, put16, put32, text, u16, u32 } from './bytes.js';
+import { SaveError, ascii, concat, filled, put16, put32, text, u16, u32 } from './bytes.js';
 
 // ---------- N64 Controller Pak: 128 pages of 256 bytes; pages 0-4 are ID, index (x2) and note table ----------
 export const PAK_SIZE = 32768;
@@ -172,6 +172,9 @@ export function maxDriveSwap(entry) {
   MAXDRIVE_FIELDS.forEach((o) => { [e[o], e[o + 1]] = [e[o + 1], e[o]]; });
   return e;
 }
+/** GameShark .gcs always records one block; the real count comes from the file size. Both writers follow Dolphin's. */
+export function gcsWrite(e) { const h = filled(0x150); h.set(ascii('GCSAVE')); h.set(e.entry, 0x110); put16(h, 0x148, 1); return concat(h, e.data); }
+export function savWrite(e) { const h = filled(0xc0); h.set(ascii('DATELGC_SAVE')); h.set(maxDriveSwap(e.entry), 0x80); return concat(h, e.data); }
 /** Recompute header, directory and block map checksums after a hand edit. */
 export function repairGc(card) {
   const out = card.slice();

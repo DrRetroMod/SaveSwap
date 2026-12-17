@@ -1,7 +1,7 @@
 // PlayStation 2 memory card file system and single-save files. Works on card images without ECC.
 // Layout facts: Ross Ridge's "PlayStation 2 Memory Card File System" and the public-domain mymc.
-import { SaveError, aesBlock, ascii, concat, filled, hasAt, inflate, put16, put32, sha1, text, u16, u32 } from './bytes.js';
-import { unLzari } from './codecs.js';
+import { SaveError, aesBlock, ascii, concat, crc32, filled, hasAt, inflate, put16, put32, sha1, text, u16, u32 } from './bytes.js';
+import { packLzari, unLzari } from './codecs.js';
 
 const CL = 1024; const ENT = 512; const END = 0xffffffff; const FREE = 0x7fffffff; const USED = 0x80000000;
 const DIR = 0x8427; const FILE = 0x8497;
@@ -62,6 +62,12 @@ function readDir(g, start, count = u32(g.card, g.at(start) + 4, true), depth = 0
 const rootOf = (card) => { const g = open(card); return readDir(g, g.root); };
 export const ps2List = (card) => rootOf(card).filter((x) => x.files).map((x) => ps2Entry(x.entry, x.files));
 
+/** Names of deleted saves whose folder entry is still there. They are only reported, never restored. */
+export function ps2Deleted(card) {
+  const g = open(card); const n = u32(card, g.at(g.root) + 4, true); const raw = g.read(g.root, n * ENT, 'card'); const out = [];
+  for (let i = 2; i < n; i += 1) { const e = raw.slice(i * ENT, i * ENT + ENT); if (!(u16(e, 0, true) & 0x8000) && isDir(e) && nameOf(e)) out.push(nameOf(e)); }
+  return out;
+}
 /** A formatted, empty 8 MB card. */
 export function ps2Blank() {
   const c = filled(8 << 20, 0xff); const sb = c.subarray(0, 512); sb.fill(0);
@@ -142,6 +148,14 @@ export function maxRead(b) {
   }
   return ps2Entry(dirent(DIR, files.length + 2, t, t, b64(b, 0x10, 32)), files);
 }
+export function maxWrite(e) {
+  const files = plain(e); const body = []; let at = 0;
+  files.forEach((f) => { const h = filled(36); put32(h, 0, f.data.length, true); h.set(f.entry.slice(0x40, 0x60), 4); const end = at + 36 + f.data.length; const next = round(end + 8, 16) - 8; body.push(h, f.data, filled(next - end)); at = next; });
+  const packed = packLzari(concat(...body)); const h = filled(0x5c);
+  h.set(ascii('Ps2PowerSave')); h.set(e.entry.slice(0x40, 0x60), 0x10); h.set(ascii(e.title.replace(/[^\x20-\x7e]/g, '')).slice(0, 32), 0x30);
+  put32(h, 0x50, packed.length + 4, true); put32(h, 0x54, files.length, true); put32(h, 0x58, at, true); put32(h, 12, crc32(concat(h, packed)), true);
+  return concat(h, packed);
+}
 const CBS_KEY = Uint8Array.from('00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'.match(/../g), (x) => parseInt(x, 16));
 export const isCbs = (b) => hasAt(b, 0, 'CFU\0');
 export async function cbsRead(b) {
@@ -199,4 +213,50 @@ export function psv2Write(e) {
   put32(h, 0x64, files.length, true);
   const out = concat(h, ...files.map((f) => f.data)); out.set(psv2Sign(out), 0x1c);
   return out;
+}
+
+// ---------- PCSX2 folder memory cards ----------
+// Each save is a real folder. `_pcsx2_` files next to the data hold what a normal file system cannot: the original directory entries, order and times.
+const OWN = /(^|\/)_pcsx2_/; const ROOT = '_pcsx2_superblock';
+export const isPcsx2Folder = (names) => names.some((n) => n.split('/').pop() === ROOT);
+/** PCSX2 stores the card's own clock (Japan time) as if it were UTC, so no time zone is applied here. */
+const stamp = (t) => Math.max(0, Math.floor(Date.UTC(u16(t, 6, true), t[5] - 1, t[4], t[3], t[2], t[1]) / 1000) || 0);
+const unstamp = (s) => { const d = new Date(s * 1000); const t = filled(8); t.set([0, d.getUTCSeconds(), d.getUTCMinutes(), d.getUTCHours(), d.getUTCDate(), d.getUTCMonth() + 1]); put16(t, 6, d.getUTCFullYear(), true); return t; };
+function readIndex(b) {
+  const out = new Map(); let key = null; const set = (k, s) => { const o = out.get(k) || {}; for (const m of s.matchAll(/(order|timeCreated|timeModified)\s*:\s*(-?\d+)/g)) o[m[1]] = Number(m[2]); out.set(k, o); };
+  if (b) new TextDecoder().decode(b).split(/\r?\n/).forEach((line) => { const m = line.match(/^(?:"([^"]+)"|'([^']+)'|([^\s'"{][^:]*)):\s*(\{.*)?$/); if (m) { key = m[1] || m[2] || m[3]; set(key, m[4] || ''); } else if (key && /^\s+\w/.test(line)) set(key, line); });
+  return out;
+}
+/** Characters the PS2 allows but Windows does not, replaced the way PCSX2 does it. */
+const cleanName = (n) => n.replace(/[\\%:|"<>]/g, '_').replace(/[ .]+$/, (x) => '_'.repeat(x.length));
+export function ps2FromFolder(all) {
+  const roots = all.filter((f) => f.name.split('/').pop() === ROOT); if (!roots.length) throw new SaveError('This is not a PCSX2 folder memory card: “_pcsx2_superblock” is missing.');
+  if (roots.length > 1) throw new SaveError(`This folder holds ${roots.length} memory cards. Open one of them at a time.`);
+  if (!hasAt(roots[0].data, 0, 'Sony PS2 Memory Card Format')) throw new SaveError('This PCSX2 folder memory card has not been formatted yet.');
+  const top = roots[0].name.slice(0, -ROOT.length); const files = new Map(all.filter((f) => f.name.startsWith(top)).map((f) => [f.name.slice(top.length), f.data])); const names = [...files.keys()];
+  const t = now(); let loose = 0; let gone = 0;
+  const entryOf = (meta, mode, name, at) => (meta?.length >= 0x60 ? (() => { const e = filled(ENT); e.set(meta.slice(0, ENT)); return e; })() : dirent(mode, 0, at?.timeCreated ? unstamp(at.timeCreated) : t, at?.timeModified ? unstamp(at.timeModified) : t, name));
+  const walk = (dir, depth) => {
+    if (depth > 8) damaged('card');
+    const here = names.filter((n) => n.startsWith(dir)); const index = readIndex(files.get(`${dir}_pcsx2_index`)); const kids = [...new Set(here.map((n) => n.slice(dir.length)).filter((n) => n.includes('/')).map((n) => n.split('/')[0]))].filter((n) => !OWN.test(n));
+    const dirs = kids.map((n) => folder(`${dir}${n}/`, n, depth + 1));
+    const own = here.map((n) => n.slice(dir.length)).filter((n) => !n.includes('/')); gone += own.filter((n) => n.startsWith('_pcsx2_deleted_')).length;
+    const list = own.filter((n) => !OWN.test(n)); if (!dir) { loose += list.length; return dirs; }
+    const order = (n) => index.get(n)?.order ?? -1; list.sort((a, b) => order(a) - order(b));
+    return [...dirs, ...list.map((n) => { const data = files.get(dir + n); return { entry: entryOf(files.get(`${dir}_pcsx2_meta/${n}`), FILE, n, index.get(n)), data }; })];
+  };
+  const folder = (dir, n, depth) => { const index = readIndex(files.get(`${dir}_pcsx2_index`)); return { entry: entryOf(files.get(`${dir}_pcsx2_meta_directory`), DIR, n, index.get('$ROOT') || index.get('%ROOT')), files: walk(dir, depth) }; };
+  const entries = walk('', 0).map((x) => ps2Entry(x.entry, x.files));
+  return { entries, notes: [...(loose ? [`${loose} file${loose > 1 ? 's' : ''} outside any save folder ${loose > 1 ? 'were' : 'was'} left out, as PCSX2 does.`] : []), ...(gone ? [`PCSX2 kept ${gone} deleted item${gone > 1 ? 's' : ''} in this folder. ${gone > 1 ? 'They were' : 'It was'} not brought back.`] : [])] };
+}
+export function ps2ToFolder(entries) {
+  const out = [{ name: ROOT, data: ps2Blank().slice(0, 8192) }]; const seen = new Set(); const quote = (n) => (/^[\w$][\w.$-]*$/.test(n) ? n : `"${n}"`);
+  const times = (e) => `timeCreated: ${stamp(e.slice(8, 16))}, timeModified: ${stamp(e.slice(0x18, 0x20))}`;
+  const claim = (path) => { if (seen.has(path.toLowerCase())) throw new SaveError(`Two items would both be called “${path}” in a folder memory card. Use a card image instead.`); seen.add(path.toLowerCase()); return path; };
+  const add = (dir, e) => {
+    const at = claim(`${dir}${cleanName(nameOf(e.entry))}`); out.push({ name: `${at}/_pcsx2_meta_directory`, data: e.entry }); let n = 0; const index = [`$ROOT: {${times(e.entry)}}`];
+    e.files.forEach((f) => { if (f.files) { add(`${at}/`, f); return; } const name = cleanName(nameOf(f.entry)); claim(`${at}/${name}`); n += 1; index.push(`${quote(name)}: {order: ${n}, ${times(f.entry)}}`); out.push({ name: `${at}/${name}`, data: f.data }, { name: `${at}/_pcsx2_meta/${name}`, data: f.entry }); });
+    out.push({ name: `${at}/_pcsx2_index`, data: new TextEncoder().encode(`${index.join('\n')}\n`) });
+  };
+  entries.forEach((e) => add('', e)); return out;
 }

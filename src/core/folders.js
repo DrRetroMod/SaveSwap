@@ -22,6 +22,7 @@ async function open(b) {
   }
   return files.length ? files : bad('This folder is empty.');
 }
+export const folderFiles = open; export const folderNames = namesIn;
 /** The files below the folder that `path` matches. Stops if several different saves match. */
 function below(files, path, what) {
   const found = new Map(); files.forEach((f) => { const m = f.name.match(path); if (m) { const k = m[0]; if (!found.has(k)) found.set(k, m); } });

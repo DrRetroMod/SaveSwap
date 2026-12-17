@@ -28,9 +28,8 @@ export function detect(bytes, filename = '') {
   const list = []; const only = ONLY(ext);
   const zip = isZip(bytes);
   for (const system of SYSTEMS) {
-    if (zip && !system.folder && system.id !== 'wii') continue;
     for (const format of system.formats) {
-      if (format.writeOnly) continue;
+      if (format.writeOnly || (zip && !system.folder && system.id !== 'wii' && !format.zip)) continue;
       const base = format.detect(bytes);
       const extHit = format.ext.includes(ext);
       if (base) list.push({ system: system.id, format: format.id, score: base + (extHit ? 15 : 0) });
@@ -88,7 +87,7 @@ export async function write(systemId, formatId, parts, opts = {}, baseName = 'sa
 /** One call from file bytes to output files. */
 export async function convert(input, from, to, opts = {}, baseName) {
   if (from.system !== to.system) throw new SaveError('Saves can only be converted between formats of the same system.');
-  const { bytes } = getSystem(from.system).folder ? { bytes: input } : await unwrap(input);
+  const { bytes } = getSystem(from.system).folder || getFormat(getSystem(from.system), from.format).zip ? { bytes: input } : await unwrap(input);
   const src = await read(bytes, from.system, from.format, from.ctx);
   const res = await write(to.system, to.format, src.parts, opts, baseName);
   return { ...res, notes: [...src.notes, ...res.notes] };

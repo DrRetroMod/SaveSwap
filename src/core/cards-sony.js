@@ -33,6 +33,8 @@ export function ps1List(card) {
   return list;
 }
 
+/** Names of deleted saves whose directory entry is still there. They are only reported, never restored. */
+export const ps1Deleted = (card) => Array.from({ length: 15 }, (_, i) => card.slice(128 * (i + 1), 128 * (i + 2))).filter((f) => f[0] === 0xa1 && f[10]).map((f) => text(f, 10, 20));
 export function ps1Build(entries) {
   const used = entries.reduce((n, e) => n + e.data.length / PS1_BLOCK, 0);
   if (used > 15) throw new SaveError(`These saves need ${used} blocks, but a PlayStation card holds 15.`);

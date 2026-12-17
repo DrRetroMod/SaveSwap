@@ -2,7 +2,10 @@ import { SaveError, ascii, concat, filled, hasAt, put16, put32, swapBytes, text,
 
 // ---------- Dreamcast VMU: 256 blocks of 512 bytes; root 255, FAT 254, directory 253..241, saves 0..199 ----------
 export const VMU_SIZE = 131072;
-export const isVmu = (b) => b.length === VMU_SIZE && b.slice(0x1fe00, 0x1fe10).every((v) => v === 0x55);
+const vmuRoot = (b) => b.length === VMU_SIZE && b.slice(0x1fe00, 0x1fe10).every((v) => v === 0x55);
+/** Nexus .dcm: the same image with every four bytes reversed. The root block’s pointer to the file table (254) shows the order. */
+export const isDcm = (b) => vmuRoot(b) && u16(b, 0x1fe46, true) !== 254 && u16(b, 0x1fe44) === 254;
+export const isVmu = (b) => vmuRoot(b) && !isDcm(b);
 const vmuEntry = (entry, data) => {
   const hdr = u16(entry, 0x1a, true) * 512;
   const n = data.length / 512;

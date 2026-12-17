@@ -153,6 +153,40 @@ export function unLzari(b, size) {
   return out;
 }
 
+/** The same model, writing. Matches are found with a short chain of earlier places that share three bytes. */
+export function packLzari(b) {
+  const CHARS = 314; const Q = 32768; const HIST = 4096; const REACH = HIST - 60;
+  const out = []; let byte = 0; let count = 0; const push = (v) => { byte = (byte << 1) | v; count += 1; if (count === 8) { out.push(byte); byte = 0; count = 0; } };
+  const charOf = Array.from({ length: CHARS + 1 }, (_, i) => i - 1); const symOf = Array.from({ length: CHARS }, (_, i) => i + 1); const freq = Array.from({ length: CHARS + 1 }, (_, i) => (i ? 1 : 0));
+  const cum = Array.from({ length: CHARS + 1 }, (_, i) => CHARS - i); const pos = new Array(HIST + 1).fill(0);
+  for (let i = HIST; i > 0; i -= 1) pos[i - 1] = pos[i] + Math.floor(10000 / (200 + i));
+  let low = 0; let high = 4 * Q; let held = 0;
+  const emit = (v) => { push(v); for (; held > 0; held -= 1) push(1 - v); };
+  const put = (table, s) => {
+    const range = high - low; high = low + Math.floor((table[s - 1] * range) / table[0]); low += Math.floor((table[s] * range) / table[0]);
+    for (;;) {
+      if (high <= 2 * Q) emit(0); else if (low >= 2 * Q) { emit(1); low -= 2 * Q; high -= 2 * Q; } else if (low >= Q && high <= 3 * Q) { held += 1; low -= Q; high -= Q; } else return;
+      low *= 2; high *= 2;
+    }
+  };
+  const code = (c) => {
+    const s = symOf[c]; put(cum, s);
+    if (cum[0] >= Q - 1) { let sum = 0; for (let i = CHARS; i > 0; i -= 1) { cum[i] = sum; freq[i] = (freq[i] + 1) >> 1; sum += freq[i]; } cum[0] = sum; }
+    let t = s; while (freq[t - 1] === freq[s]) t -= 1;
+    if (t !== s) { const d = charOf[t]; charOf[s] = d; charOf[t] = c; symOf[d] = s; symOf[c] = t; }
+    freq[t] += 1; for (let i = 0; i < t; i += 1) cum[i] += 1;
+  };
+  const head = new Int32Array(65536).fill(-1); const prev = new Int32Array(b.length); const slot = (i) => ((b[i] * 506832829 + b[i + 1] * 40503 + b[i + 2] * 2654435) >>> 8) & 65535;
+  for (let i = 0; i < b.length;) {
+    let best = 2; let far = 0; const max = Math.min(60, b.length - i);
+    if (max > 2) for (let p = head[slot(i)], tries = 50; p >= 0 && i - p <= REACH && tries > 0; p = prev[p], tries -= 1) { let n = 0; while (n < max && b[p + n] === b[i + n]) n += 1; if (n > best) { best = n; far = i - p; if (n === max) break; } }
+    if (far) { code(253 + best); put(pos, far); } else { best = 1; code(b[i]); }
+    for (let k = 0; k < best; k += 1, i += 1) if (i + 2 < b.length) { const h = slot(i); prev[i] = head[h]; head[h] = i; }
+  }
+  held += 1; emit(low < Q ? 0 : 1); while (count) push(0);
+  return Uint8Array.from(out);
+}
+
 // ---------- ZIP ----------
 export const isZip = (b) => hasAt(b, 0, 'PK\x03\x04');
 /** Lists the files in a zip. `data()` unpacks one. */

@@ -16,10 +16,10 @@ import * as fc from './flashcart.js';
 import * as st from './states.js';
 import * as wii from './wii.js';
 import * as clk from './clocks.js';
-import { sha256, aesCbc } from './codecs.js';
+import { sha256, aesCbc, zipStore } from './codecs.js';
 import { K, bad, choice, entryChoice, needRom, nsoRaw, one, padded, pick, range, raw, retron5, romChoice, sizeChoice } from './kit.js';
 import { MORE } from './systems-more.js';
-import { FOLDERS } from './folders.js';
+import { FOLDERS, folderFiles, folderNames } from './folders.js';
 
 // ---------- NES / SNES ----------
 // Wii Virtual Console saves: the first letter of the game ID says which console the game is from.
@@ -413,8 +413,8 @@ const gc = {
       write: (p, o) => one(Number(o.size ?? p.card.length) === p.card.length ? p.card : nin.gcBuild(nin.gcList(p.card), null, Number(o.size))),
     },
     { ...gcSingle('gci', 'GCI single save', ['gci'], 'Dolphin (GCI folder), GCMM', 'Emulator', (b) => (b.length % 8192 === 64 && b[6] === 0xff && /^[\w]{6}$/.test(text(b, 0, 6)) ? 94 : 0), 0), write(p, o) { const e = pick(nin.gcList(p.card), o); return { files: [{ bytes: nin.gciWrite(e), name: e.name }], notes: [GC_LOCK] }; } },
-    { ...gcSingle('gcs', 'GameShark', ['gcs'], 'GameCube GameShark', 'Cheat device', (b) => (hasAt(b, 0, 'GCSAVE') ? 97 : 0), 0x110), readOnly: 'Use the GCI single save instead.' },
-    { ...gcSingle('maxdrive', 'MaxDrive / Action Replay', ['sav'], 'Datel MaxDrive', 'Cheat device', (b) => (hasAt(b, 0, 'DATELGC_SAVE') ? 97 : 0), 0x80, nin.maxDriveSwap), readOnly: 'Use the GCI single save instead.' },
+    { ...gcSingle('gcs', 'GameShark', ['gcs'], 'GameCube GameShark', 'Cheat device', (b) => (hasAt(b, 0, 'GCSAVE') ? 97 : 0), 0x110), write(p, o) { const e = pick(nin.gcList(p.card), o); return { files: [{ bytes: nin.gcsWrite(e), name: e.name }], notes: [GC_LOCK] }; } },
+    { ...gcSingle('maxdrive', 'MaxDrive / Action Replay', ['sav'], 'Datel MaxDrive', 'Cheat device', (b) => (hasAt(b, 0, 'DATELGC_SAVE') ? 97 : 0), 0x80, nin.maxDriveSwap), write(p, o) { const e = pick(nin.gcList(p.card), o); return { files: [{ bytes: nin.savWrite(e), name: e.name }], notes: [GC_LOCK] }; } },
   ],
 };
 
@@ -501,9 +501,14 @@ const ps2 = {
   id: 'ps2', name: 'PlayStation 2', parts: { card: 'Memory card' }, card: { part: 'card', list: p2.ps2List, build: p2.ps2Build },
   formats: [
     ps2File(true), ps2File(false),
+    {
+      id: 'folder', name: 'PCSX2 folder memory card', ext: ['zip'], zip: true, usedBy: 'PCSX2 (folder memory cards, such as Mcd001.ps2)', kind: 'Emulator', carries: ['card'], detect: (b) => (p2.isPcsx2Folder(folderNames(b)) ? 96 : 0),
+      async read(b) { const r = p2.ps2FromFolder(await folderFiles(b)); return { parts: { card: p2.ps2Build(r.entries) }, notes: r.notes }; },
+      write(p, o, name) { const list = p2.ps2List(p.card); const notes = ['Unzip it into PCSX2’s memory card folder, then choose the folder under Settings, Memory Cards.']; try { p2.ps2Build(list); } catch { notes.push('These saves need more than 8 MB. PCSX2 folder cards hold 8 MB at a time, so turn on its filter by game.'); } const top = (name || 'Mcd001').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/\.ps2$/i, ''); return one(zipStore(p2.ps2ToFolder(list).map((f) => ({ name: `${top}.ps2/${f.name}`, data: f.data }))), notes); },
+    },
     { ...ps2Single('psu', 'EMS single save', ['psu'], 'uLaunchELF, wLaunchELF, EMS adapter, mymc, PCSX2', 'Memory card reader', p2.isPsu, p2.psuRead), write(p, o) { const e = pick(p2.ps2List(p.card), o); return { files: [{ bytes: p2.psuWrite(e), name: e.name }] }; } },
     { ...ps2Single('psv', 'PS3 single save', ['psv'], 'PS3 USB export (PS3/EXPORT/PSV)', 'Official service', p2.isPsv2, p2.psv2Read), write(p, o) { const e = pick(p2.ps2List(p.card), o); return { files: [{ bytes: p2.psv2Write(e), name: sony.psvName(e.name), ext: 'PSV' }], notes: ['Keep this file name: the PS3 checks it.'] }; } },
-    { ...ps2Single('max', 'Action Replay Max', ['max', 'pws'], 'Action Replay Max, MAX Drive', 'Cheat device', p2.isMax, p2.maxRead), readOnly: PSU_HINT },
+    { ...ps2Single('max', 'Action Replay Max', ['max', 'pws'], 'Action Replay Max, MAX Drive', 'Cheat device', p2.isMax, p2.maxRead), write(p, o) { const e = pick(p2.ps2List(p.card), o); return { files: [{ bytes: p2.maxWrite(e), name: e.name }], notes: ['This format keeps the files but not their dates or attributes.'] }; } },
     { ...ps2Single('cbs', 'CodeBreaker', ['cbs'], 'CodeBreaker', 'Cheat device', p2.isCbs, p2.cbsRead), readOnly: PSU_HINT },
     { ...ps2Single('sps', 'SharkPort / X-Port', ['sps', 'xps'], 'SharkPort, X-Port', 'Cheat device', p2.isSps, p2.spsRead), readOnly: PSU_HINT },
   ],
@@ -580,6 +585,7 @@ const scd = {
     { id: 'brm', name: 'Internal memory', ext: ['brm', 'srm', 'sav'], usedBy: 'RetroArch Genesis Plus GX, Kega Fusion, Mega EverDrive Pro', kind: 'Emulator', carries: ['internal'], detect: (b) => (sega.scdSize(b) === 8 * K && (b.length === 8 * K || isBlank(b.slice(8 * K))) ? 95 : 0), read: scdPart, write: (p) => one(p.internal) },
     { id: 'cart', name: 'RAM cartridge', ext: ['brm', 'srm', 'crm'], usedBy: 'RetroArch Genesis Plus GX (…_cart.brm), Mega EverDrive Pro (128 KB)', kind: 'Emulator', carries: ['cart'], detect: (b) => (sega.scdSize(b) > 8 * K ? 95 : 0), read: scdPart, options: (p) => [sizeChoice(sega.SCD_SIZES.slice(1), p.cart.length, 'Cartridge size')], write: (p, o) => one(sega.scdResize(p.cart, Number(o.size ?? p.cart.length))) },
     scdPair('mister', 'MiSTer', 'MiSTer Mega CD core', 'FPGA', 'sav', new Uint8Array(0), 512 * K, 92),
+    { ...scdPair('pico', 'PicoDrive with RAM cartridge', 'RetroArch PicoDrive', 'Emulator', 'srm', new Uint8Array(0), 64 * K, 93), ext: ['srm', 'brm'], detect: (b) => (b.length === 72 * K && sega.scdSize(b.slice(0, 8 * K)) === 8 * K ? 93 : 0) },
     scdPair('megasd', 'Mega SD', 'Terraonion Mega SD', 'Flash cart', 'srm', ascii('BUP3'), 32 * K, 96),
   ],
 };
@@ -636,6 +642,7 @@ const dc = {
   card: { part: 'card', list: sega.vmuList, build: sega.vmuBuild },
   formats: [
     { id: 'raw', name: 'VMU image', ext: ['bin', 'vmu'], usedBy: 'Flycast, RetroArch Flycast, redream, VMU dumps', kind: 'Emulator / VMU dump', carries: ['card'], detect: (b) => (sega.isVmu(b) ? 96 : 0), read: (b) => (sega.isVmu(b) ? { parts: { card: b } } : bad('This is not a formatted VMU image.')), write: (p) => one(p.card) },
+    { id: 'dcm', name: 'Nexus DCM card image', ext: ['dcm'], usedBy: 'Nexus Memory Card', kind: 'Memory card reader', carries: ['card'], detect: (b) => (sega.isDcm(b) ? 96 : 0), read: (b) => (sega.isDcm(b) ? { parts: { card: swapBytes(b, 4) } } : bad('This is not a Nexus card image.')), write: (p) => one(swapBytes(p.card, 4)) },
     { id: 'dci', name: 'Nexus DCI single save', ext: ['dci'], usedBy: 'Nexus Memory Card, GameFAQs saves', kind: 'Memory card reader', carries: ['card'], detect: (b) => (sega.isDci(b) ? 94 : 0), read: (b) => ({ parts: { card: sega.vmuBuild([sega.dciRead(b)]) } }), options: (p) => [entryChoice(sega.vmuList(p.card))], write(p, o) { const e = pick(sega.vmuList(p.card), o); return { files: [{ bytes: sega.dciWrite(e), name: e.name }] }; } },
     {
       id: 'vms', name: 'VMS + VMI pair', ext: ['vms'], usedBy: 'Dreamcast web browser downloads, VMU Explorer', kind: 'Console download', carries: ['card'], inputs: [{ id: 'vmi', label: 'The .VMI file', hint: 'It holds the save’s real file name and type.', match: /\.vmi$/i }],
@@ -654,9 +661,13 @@ const dc = {
 };
 
 // ---------- Others ----------
+/** Empty, formatted backup RAM: the header, the end of its space, and where the first save goes. */
+const pceBlank = () => { const b = filled(2 * K); b.set(ascii('HUBM')); b.set([0x00, 0x88, 0x10, 0x80], 4); return b; };
 const pce = {
-  id: 'pce', name: 'PC Engine / TurboGrafx-16', parts: { sram: 'Backup RAM' },
-  formats: [{ ...raw({ name: 'Backup RAM (2 KB)', ext: ['srm', 'sav', 'brm'], usedBy: 'RetroArch Beetle PCE, Mednafen, MiSTer, Turbo EverDrive', sizes: [2048], ra: true }), detect: (b) => (b.length === 2048 && hasAt(b, 0, 'HUBM') ? 96 : 0), read: (b) => (b.length === 2048 && hasAt(b, 0, 'HUBM') ? { parts: { sram: b } } : bad('PC Engine backup RAM is 2 KB and starts with “HUBM”.')) }, wiiFormat('PQ', ['sram'], (d) => ({ sram: wii.wiiPce(d) }))],
+  id: 'pce', name: 'PC Engine / TurboGrafx-16', parts: { sram: 'Backup RAM', mb128: 'Memory Base 128' },
+  formats: [{ ...raw({ name: 'Backup RAM (2 KB)', ext: ['srm', 'sav', 'brm'], usedBy: 'RetroArch Beetle PCE, Mednafen, MiSTer, Turbo EverDrive', sizes: [2048], ra: true }), detect: (b) => (b.length === 2048 && hasAt(b, 0, 'HUBM') ? 96 : 0), read: (b) => (b.length === 2048 && hasAt(b, 0, 'HUBM') ? { parts: { sram: b } } : bad('PC Engine backup RAM is 2 KB and starts with “HUBM”.')) }, wiiFormat('PQ', ['sram'], (d) => ({ sram: wii.wiiPce(d) })),
+    { id: 'mister', name: 'MiSTer with Memory Base 128', ext: ['sav'], usedBy: 'MiSTer TurboGrafx-16 core with Memory Base 128 turned on', kind: 'FPGA', carries: ['sram', 'mb128'], detect: (b) => (b.length === 130 * K && hasAt(b, 0, 'HUBM') ? 96 : 0), read: (b) => (b.length === 130 * K ? { parts: { sram: b.slice(0, 2 * K), mb128: b.slice(2 * K) } } : bad('This file should be 130 KB: 2 KB of backup RAM and the 128 KB Memory Base.')), write: (p) => one(concat(p.sram || pceBlank(), p.mb128 || filled(128 * K))) },
+    { ...raw({ id: 'mb128', name: 'Memory Base 128 alone', ext: ['bin'], usedBy: 'Backups of the Memory Base 128 contents', sizes: [128 * K], part: 'mb128' }), detect: (b) => (b.length === 128 * K ? 1 : 0), options: () => [], write: (p) => one(p.mb128) }],
 };
 const WS_SIZES = [128, 1 * K, 2 * K, 8 * K, 32 * K, 128 * K, 256 * K, 512 * K];
 const ws = {
