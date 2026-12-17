@@ -1,0 +1,20 @@
+#!/bin/sh
+# Builds "dist/SaveSwap.app". Needs Node and the Xcode command line tools.
+set -e
+cd "$(dirname "$0")/.."
+node build.mjs
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+app="$tmp/SaveSwap.app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$tmp/i.iconset"
+cp "dist/SaveSwap.html" "$app/Contents/Resources/index.html"
+cp mac/Info.plist "$app/Contents/Info.plist"
+swiftc -O mac/Main.swift -o "$app/Contents/MacOS/SaveSwap"
+swiftc mac/icon.swift -o "$tmp/icon" && "$tmp/icon" "$tmp/icon.png"
+for s in 16 32 128 256 512; do
+  sips -z $s $s "$tmp/icon.png" --out "$tmp/i.iconset/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s * 2)) $((s * 2)) "$tmp/icon.png" --out "$tmp/i.iconset/icon_${s}x${s}@2x.png" >/dev/null
+done
+iconutil -c icns "$tmp/i.iconset" -o "$app/Contents/Resources/AppIcon.icns"
+codesign --force --sign - "$app"
+rm -rf "dist/SaveSwap.app"
+mv "$app" dist/
+echo "dist/SaveSwap.app"

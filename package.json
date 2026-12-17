@@ -1,0 +1,12 @@
+{
+  "name": "saveswap",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "build": "node build.mjs",
+    "mac": "sh mac/build.sh",
+    "docs": "node docs/make.mjs"
+  }
+}
