@@ -1,5 +1,5 @@
 // The logo: a save with two arrows going around it. Everything that shows it is made from the shapes here.
-// `node docs/logo.mjs` writes the SVG files, the Android icon and the one in the app’s header. `node docs/logo.mjs out.png` draws the Mac icon.
+// `node docs/logo.mjs` writes the SVG files, the Android icon and the ones in the app’s header and start screen. `node docs/logo.mjs out.png` draws the Mac icon.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
@@ -51,6 +51,7 @@ if (process.argv[1]?.endsWith('logo.mjs')) {
     for (const f of ['docs/title-light.svg', 'docs/title-dark.svg']) edit(f, /<rect width="96".*?(?=<text)/, tile);
     const path = (c, d, more = '') => `<path android:fillColor="${c}"${more} android:pathData="${d}"/>`;
     edit('android/res/drawable/card.xml', /<group.*<\/group>/s, `<group android:translateX="24" android:translateY="24" android:pivotX="48" android:pivotY="48" android:scaleX="0.92" android:scaleY="0.92">${path(ARROWS, arrows)}${path(SAVE, save, ' android:fillType="evenOdd"')}</group>`);
-    edit('src/ui/index.html', /<svg .*?<\/svg>/s, `<svg width="24" height="24" viewBox="5 5 86 86" aria-hidden="true"><path class="arrows" d="${arrows}"/><path fill-rule="evenodd" d="${save}"/></svg>`);
+    edit('src/ui/index.html', /(?<=<div id="splash".*?<svg [^>]*>).*?(?=<\/svg><b>)/, tile);
+    edit('src/ui/index.html', /(?<=<h1>)<svg .*?<\/svg>/s, `<svg width="24" height="24" viewBox="5 5 86 86" aria-hidden="true"><path class="arrows" d="${arrows}"/><path fill-rule="evenodd" d="${save}"/></svg>`);
   }
 }

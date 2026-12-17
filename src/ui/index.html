@@ -7,6 +7,14 @@
 <style>/*CSS*/</style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><svg width="112" height="112" viewBox="0 0 96 96"><rect width="96" height="96" rx="21" fill="#1B1A1F"/><path fill="#FFFFFF" d="M12.3 33.58A38.5 38.5 0 0 1 76.61 22.24L81.07 18.22L82.1 40.13L66.95 30.94L71.41 26.92A31.5 31.5 0 0 0 18.79 36.2ZM83.7 62.42A38.5 38.5 0 0 1 19.39 73.76L14.93 77.78L13.9 55.87L29.05 65.06L24.59 69.08A31.5 31.5 0 0 0 77.21 59.8Z"/><path fill="#FF8A1F" fill-rule="evenodd" d="M35.4 31.2L52.2 31.2L60.6 39.6L60.6 64.8L35.4 64.8ZM41.4 50.4L41.4 58.8L54.6 58.8L54.6 50.4Z"/></svg><b>SaveSwap</b></div>
+<script>
+// Only the apps show the logo at the start. The style sheet fades it out, so it goes away even if the app fails to load.
+if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.update) {
+  try { const t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch { /* Auto */ }
+  const s = document.getElementById('splash'); s.className = 'on'; s.addEventListener('click', () => s.remove()); s.addEventListener('animationend', (e) => { if (e.target === s) s.remove(); }); setTimeout(() => s.remove(), 2000);
+}
+</script>
 <header>
   <h1><svg width="24" height="24" viewBox="5 5 86 86" aria-hidden="true"><path class="arrows" d="M12.3 33.58A38.5 38.5 0 0 1 76.61 22.24L81.07 18.22L82.1 40.13L66.95 30.94L71.41 26.92A31.5 31.5 0 0 0 18.79 36.2ZM83.7 62.42A38.5 38.5 0 0 1 19.39 73.76L14.93 77.78L13.9 55.87L29.05 65.06L24.59 69.08A31.5 31.5 0 0 0 77.21 59.8Z"/><path fill-rule="evenodd" d="M35.4 31.2L52.2 31.2L60.6 39.6L60.6 64.8L35.4 64.8ZM41.4 50.4L41.4 58.8L54.6 58.8L54.6 50.4Z"/></svg>SaveSwap</h1>
   <nav role="tablist" aria-label="Views">
