@@ -52,14 +52,16 @@ const CHECKS = { 1: ['psp3'], 3: ['psp12', 'psp3after'], 5: ['psp16', 'psp5after
 export const pspWriteKeys = (sfo) => { const m = sfo && isSfo(sfo) ? sfoMode(sfo) : 0; return m ? [...new Set(['psp3', ...OPENS[m], ...CHECKS[m]])] : []; };
 export function pspDecrypt(b, { key, sfo } = {}) {
   // PPSSPP marks a save it did not encrypt with a 0 here. The data itself must also look like data, not noise.
-  if (sfo && sfoField(sfo, 'SAVEDATA_PARAMS') && !sfoMode(sfo) && b.length && order(b) >= 1.5) return { mode: 0, data: b.slice(), plain: true, proven: false };
-  if (b.length < 32 || b.length % 16) throw new SaveError('An encrypted PSP save is always a multiple of 16 bytes. This file may already be decrypted.');
-  const iv = b.slice(0, 16); const body = b.slice(16); const k = key ? parseKey(key) : null;
+  // With no file listed there either, nothing was encrypted by the console, so noise can only be the game's own scrambling.
+  if (sfo && sfoField(sfo, 'SAVEDATA_PARAMS') && !sfoMode(sfo) && b.length && (!sfoFiles(sfo).length || order(b) >= 1.5)) return { mode: 0, data: b.slice(), plain: true, proven: false };
+  if (b.length < 17) throw new SaveError('This file is too small to be an encrypted PSP save.');
+  // A PSP pads a save to 16 bytes. PPSSPP leaves the padding out of the file and counts it as zeros in the checksum.
+  const full = filled(Math.ceil(b.length / 16) * 16); full.set(b); const iv = b.slice(0, 16); const body = b.slice(16); const k = key ? parseKey(key) : null;
   const tries = (sfo && sfoMode(sfo) ? [sfoMode(sfo)] : [5, 3, 1]).filter((m) => m === 1 || k);
   if (!tries.length) throw new SaveError('This game uses its own key. Add the game key to open its save.');
   const usable = tries.filter((m) => has(...OPENS[m])); if (!usable.length) secret(OPENS[tries[0]].find((id) => !has(id)));
   const known = sfo ? sfoFiles(sfo) : [];
-  const results = usable.map((m) => { const own = m === 1 ? null : k; const hash = known.length && has(...CHECKS[m]) ? mac(b, m, own) : null; return { mode: m, data: scramble(body, iv, m, own), proven: !!hash && known.some((f) => same(f.hash, hash)), unchecked: !hash }; });
+  const results = usable.map((m) => { const own = m === 1 ? null : k; const hash = known.length && has(...CHECKS[m]) ? mac(full, m, own) : null; return { mode: m, data: scramble(body, iv, m, own), proven: !!hash && known.some((f) => same(f.hash, hash)), unchecked: !hash }; });
   const best = results.find((r) => r.proven) || results.map((r) => ({ ...r, score: order(r.data) })).sort((x, y) => y.score - x.score)[0];
   if (!best.proven && best.score < 1.5 && usable.length < tries.length) secret(tries.filter((m) => !usable.includes(m)).flatMap((m) => OPENS[m]).find((id) => !has(id)));
   if (!best.proven && best.score < 1.5) throw new SaveError(k ? 'This key does not open this save. Check that the key is for the same game and region.' : 'This save needs its game key. Add the key to open it.');

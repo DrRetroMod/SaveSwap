@@ -97,9 +97,11 @@ export async function verify(systemId, formatId, parts, result, opts = {}) {
     if (!after.length || at >= 0) return { level: 'differs', text: 'The save in the result is not the same as the original.' };
     const n = want.filter((e) => !after.some((x) => same(x.data, e.data))).length; return { level: 'differs', text: `${n} of ${want.length} saves are missing from the result or changed.` };
   }
+  // A format that does not name its chip can read a save back under another part name. The bytes still have to match.
+  const lone = result.kept.length === 1 && Object.keys(back).length === 1 ? Object.values(back)[0] : null;
   let level = 'same';
   for (const k of result.kept) {
-    const a = parts[k]; const b = back[k]; const name = sys.parts[k] || k;
+    const a = parts[k]; const b = back[k] || lone; const name = sys.parts[k] || k;
     if (!b) { if (isBlank(a)) continue; return { level: 'differs', text: `${name} could not be found in the result.` }; }
     if (same(a, b) || f.equal?.(a, b)) continue;
     const n = Math.min(a.length, b.length); const rest = a.length > n ? a.slice(n) : b.slice(n);

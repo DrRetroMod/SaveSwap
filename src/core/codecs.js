@@ -199,9 +199,11 @@ export function zipList(b) {
     if (!hasAt(b, o, 'PK\x01\x02')) throw new SaveError('This zip file is damaged.');
     const [method, packed, size, nameLen, extra, comment, at] = [u16(b, o + 10, true), u32(b, o + 20, true), u32(b, o + 24, true), u16(b, o + 28, true), u16(b, o + 30, true), u16(b, o + 32, true), u32(b, o + 42, true)];
     const sum = u32(b, o + 16, true); const locked = u16(b, o + 8, true) & 1; const name = new TextDecoder().decode(b.slice(o + 46, o + 46 + nameLen));
-    if (!name.endsWith('/')) list.push({ name, size, async data() {
+    const start = () => at + 30 + u16(b, at + 26, true) + u16(b, at + 28, true);
+    // stored(): the bytes at once, for files that were not compressed.
+    if (!name.endsWith('/')) list.push({ name, size, stored: () => (method || locked ? null : b.slice(start(), start() + size)), async data() {
       if (locked) throw new SaveError('This zip file has a password. Unzip it first.');
-      const from = at + 30 + u16(b, at + 26, true) + u16(b, at + 28, true); const raw = b.slice(from, from + packed);
+      const from = start(); const raw = b.slice(from, from + packed);
       if (method !== 0 && method !== 8) throw new SaveError('This zip file uses a compression type that is not supported. Unzip it first.');
       const d = method ? await inflate(raw, 'deflate-raw', size) : raw;
       if (d.length !== size || crc32(d) !== sum) throw new SaveError(`“${name}” in this zip is damaged.`);

@@ -51,6 +51,7 @@ const FIRST = 'Start the game once in the emulator first, so it makes its own sa
 // ---------- Nintendo 3DS ----------
 const CTR_SAVE = /^(?:.*\/)?(?:title\/)?(0004[0-9a-f]{4})\/([0-9a-f]{8})\/data\/00000001\//i; const CTR_EXT = /^(?:.*\/)?extdata\/([0-9a-f]{8})\/([0-9a-f]{8})\/user\//i;
 const CHECKPOINT = /^(?:.*\/)?0x([0-9a-f]{5}) [^/]*\/[^/]+\//i; const ZEROS = '0'.repeat(32);
+const CTR_ONE = /^([0-9a-f]{8})\/data\/00000001\//i; const CTR_EXT1 = /^([0-9a-f]{8})\/user\/(?!common\/|8[0-9a-f]{7}\/)/i; // One game's own folder, opened by itself.
 const isExt = (p) => p[INFO]?.kind === 'extdata';
 const ctrBare = (b) => hasAt(b, 0x100, 'DISA') || hasAt(b, 0x100, 'DIFF');
 const n3ds = system('3ds', 'Nintendo 3DS / 2DS', [
@@ -64,9 +65,11 @@ const n3ds = system('3ds', 'Nintendo 3DS / 2DS', [
     write: (p, o, name) => pack(filesOf(p), wrap(name), [`${COPY} For a 3DS, put them in a new folder inside the game’s Checkpoint or JKSM folder, then restore it.`, FIRST]),
   }),
   folder({
-    id: 'azahar', name: 'Azahar and Citra folders', usedBy: 'Azahar, Citra, Lime3DS (the “sdmc” folder)', kind: 'Emulator', path: /(^|\/)title\/0004[0-9a-f]{4}\/[0-9a-f]{8}\/data\/00000001\/|(^|\/)extdata\/[0-9a-f]{8}\/[0-9a-f]{8}\/user\//i,
+    id: 'azahar', name: 'Azahar and Citra folders', usedBy: 'Azahar, Citra, Lime3DS (the “sdmc” folder)', kind: 'Emulator', path: /(^|\/)title\/0004[0-9a-f]{4}\/[0-9a-f]{8}\/data\/00000001\/|(^|\/)extdata\/[0-9a-f]{8}\/[0-9a-f]{8}\/user\/|^[0-9a-f]{8}\/(data\/00000001\/|user\/(?!common\/|8[0-9a-f]{7}\/))/i,
     async read(b) {
-      const all = await open(b); const s = below(all, CTR_SAVE, '3DS saves'); const e = s ? null : below(all, CTR_EXT, 'sets of 3DS extra data'); const hit = s || e;
+      const all = await open(b); let s = below(all, CTR_SAVE, '3DS saves'); let e = s ? null : below(all, CTR_EXT, 'sets of 3DS extra data');
+      if (!s && !e) { s = below(all, CTR_ONE, '3DS saves'); e = s ? null : below(all, CTR_EXT1, 'sets of 3DS extra data'); const x = s || e; if (x) x.m = [x.m[0], s ? '00040000' : '00000000', x.m[1]]; }
+      const hit = s || e;
       if (!hit) bad('No 3DS save was found here. Open the folder that holds “title” or “extdata”, or choose “Save files” if this folder holds only the files.');
       const metaFile = all.find((f) => f.name === `${hit.prefix.slice(0, -1)}.metadata`);
       return result(hit.files, { low: hit.m[2].toLowerCase(), high: hit.m[1].toLowerCase(), kind: e ? 'extdata' : 'save', meta: metaFile?.data });
@@ -82,7 +85,7 @@ const n3ds = system('3ds', 'Nintendo 3DS / 2DS', [
 ]);
 
 // ---------- Nintendo Switch ----------
-const NX_META = '.nx_save_meta.bin'; const YUZU = /^(?:.*\/)?(?:nand\/)?user\/save\/0{16}\/([0-9a-f]{32})\/([0-9a-f]{16})\//i;
+const NX_META = '.nx_save_meta.bin'; const YUZU = /^(?:.*\/)?(?:nand\/)?user\/save\/(?:0{16}\/)?([0-9a-f]{32})\/([0-9a-f]{16})\//i; const YUZU_ONE = /^()(01[0-9a-f]{14})\//i;
 const id64 = (b, o) => hex(b.slice(o, o + 8).reverse());
 const nx = system('switch', 'Nintendo Switch', [
   folder({
@@ -109,15 +112,15 @@ const nx = system('switch', 'Nintendo Switch', [
     },
   }),
   folder({
-    id: 'yuzu', name: 'Eden, Citron and yuzu folders', usedBy: 'Eden, Citron, Suyu, Sudachi, yuzu (nand/user/save/…)', kind: 'Emulator', path: /(^|\/)user\/save\/0{16}\/[0-9a-f]{32}\/[0-9a-f]{16}\//i,
-    async read(b) { const s = below(await open(b), YUZU, 'Switch saves') || bad('Open the folder that holds “nand” or “user/save”, or choose “Save files” if this folder holds only the files.'); return result(s.files, { tid: s.m[2].toLowerCase(), user: s.m[1] }); },
+    id: 'yuzu', name: 'Eden, Citron and yuzu folders', usedBy: 'Eden, Citron, Suyu, Sudachi, yuzu (nand/user/save/…)', kind: 'Emulator', path: /(^|\/)user\/save\/(0{16}\/)?[0-9a-f]{32}\/[0-9a-f]{16}\/|^01[0-9a-f]{14}\//i,
+    async read(b) { const all = await open(b); const s = below(all, YUZU, 'Switch saves') || below(all, YUZU_ONE, 'Switch saves') || bad('Open the folder that holds “nand” or “user/save”, or choose “Save files” if this folder holds only the files.'); return result(s.files, { tid: s.m[2].toLowerCase(), user: s.m[1] }); },
     options: (p) => [textChoice('tid', 'Title ID (16 hex digits)', (p[INFO]?.tid || '').toUpperCase()), textChoice('user', 'Profile folder (32 hex digits; zeros for saves shared by all)', p[INFO]?.user || ZEROS)],
     write: (p, o) => pack(filesOf(p), `nand/user/save/${'0'.repeat(16)}/${digits(o.user, 32, 'profile folder').toUpperCase()}/${digits(o.tid, 16, 'title ID').toUpperCase()}/`, ['Copy the “nand” folder over the emulator’s own. The profile folder must be the one your emulator already uses.']),
   }),
 ]);
 
 // ---------- Wii U ----------
-const MII = /^(?:.*\/)?(0005[0-9a-f]{4})([0-9a-f]{8})\/\d+\/(?=(?:common|8[0-9a-f]{7})\/)/i; const CEMU = /^(?:.*\/)?(0005[0-9a-f]{4})\/([0-9a-f]{8})\/user\//i; const ACCOUNT = /^8[0-9a-f]{7}$/i;
+const MII = /^(?:.*\/)?(0005[0-9a-f]{4})([0-9a-f]{8})\/\d+\/(?=(?:common|8[0-9a-f]{7})\/)/i; const CEMU = /^(?:.*\/)?(0005[0-9a-f]{4})\/([0-9a-f]{8})\/user\//i; const CEMU_ONE = /^()([0-9a-f]{8})\/user\/(?=common\/|8[0-9a-f]{7}\/)/i; const ACCOUNT = /^8[0-9a-f]{7}$/i;
 const accounts = (p) => [...new Set(Object.keys(p).map((n) => n.split('/')[0]).filter((n) => ACCOUNT.test(n)))];
 const wiiuOptions = (p, ids) => { const a = accounts(p); return [...(a.length ? [choice('from', 'Account to keep', [...a.map((v) => ({ value: v, label: v })), ...(a.length > 1 ? [{ value: '*', label: 'All of them, unchanged' }] : [])])] : []), ...(a.length ? [textChoice('to', 'Account number on the target (Cemu starts at 80000001)', '80000001')] : []), ...(ids ? [textChoice('high', 'Title ID, first 8 digits', p[INFO]?.high || '00050000'), textChoice('low', 'Title ID, last 8 digits', p[INFO]?.low || '')] : [])]; };
 function wiiuFiles(p, o) {
@@ -140,8 +143,8 @@ const wiiu = system('wiiu', 'Nintendo Wii U', [
     write(p, o) { const [h, l] = ids(o); const slot = Number(o.slot); if (!Number.isInteger(slot) || slot < 0 || slot > 255) bad('The slot must be a number from 0 to 255.'); return pack(wiiuFiles(p, o), `wiiu/backups/${h}${l}/${slot}/`, ['Copy “wiiu” to the SD card, then restore this slot in SaveMii. The account number must be the one on your Wii U, which SaveMii shows.']); },
   }),
   folder({
-    id: 'cemu', name: 'Cemu folders', usedBy: 'Cemu (the “mlc01” folder), raw copies of a Wii U’s storage', kind: 'Emulator', path: /(^|\/)0005[0-9a-f]{4}\/[0-9a-f]{8}\/user\//i, score: 94,
-    async read(b) { const all = await open(b); const s = below(all, CEMU, 'Wii U saves') || bad('Open the folder that holds “mlc01” or “usr/save”, or choose “Save files” if this folder holds only the files.'); return result(s.files, { high: s.m[1].toLowerCase(), low: s.m[2].toLowerCase() }); },
+    id: 'cemu', name: 'Cemu folders', usedBy: 'Cemu (the “mlc01” folder), raw copies of a Wii U’s storage', kind: 'Emulator', path: /(^|\/)0005[0-9a-f]{4}\/[0-9a-f]{8}\/user\/|^[0-9a-f]{8}\/user\/(common|8[0-9a-f]{7})\//i, score: 94,
+    async read(b) { const all = await open(b); const s = below(all, CEMU, 'Wii U saves') || below(all, CEMU_ONE, 'Wii U saves') || bad('Open the folder that holds “mlc01” or “usr/save”, or choose “Save files” if this folder holds only the files.'); return result(s.files, { high: s.m[1].toLowerCase() || undefined, low: s.m[2].toLowerCase() }); },
     options: (p) => wiiuOptions(p, true), write(p, o) { const [h, l] = ids(o); return pack(wiiuFiles(p, o), `mlc01/usr/save/${h}/${l}/user/`, ['Copy the “mlc01” folder over Cemu’s own.', FIRST]); },
   }),
 ]);
@@ -149,10 +152,14 @@ const wiiu = system('wiiu', 'Nintendo Wii U', [
 // ---------- PlayStation 3 ----------
 const PS3_HINT = 'Each game has its own key, called “secure file ID”. Type it, or add a games.conf key list from Apollo or pfdtool.';
 const keyInput = { id: 'key', label: 'Game key', need: true, text: true, hint: PS3_HINT, match: /^games\.conf$/i };
-const ps3Root = async (b) => { const all = await open(b); return below(all, /^(?:.*\/)?(?=PARAM\.SFO$)/i, 'PS3 saves') || (all.some((f) => /^PARAM\.SFO$/i.test(f.name)) ? { prefix: '', files: all } : bad('A PS3 save folder always has a PARAM.SFO file. None was found here.')); };
+// Homebrew and downloaded PSP games share the PS3's folder naming. PARAM.SFO tells them apart: a PSP save has category MS.
+const isPspSfo = (b) => { try { return !!b && sfoText(b, 'CATEGORY') === 'MS'; } catch { return false; } };
+const pspFolder = (b) => { try { const f = zipList(b).find((x) => /(^|\/)PARAM\.SFO$/i.test(x.name)); return isPspSfo(f?.stored()); } catch { return false; } };
+const ps3Root = async (b) => { const all = await open(b); if (all.some((f) => /(^|\/)PARAM\.SFO$/i.test(f.name) && isPspSfo(f.data))) bad('This is a PSP save, not a PS3 save. Open its folder without zipping it, or open its data file together with PARAM.SFO.'); return below(all, /^(?:.*\/)?(?=PARAM\.SFO$)/i, 'PS3 saves') || (all.some((f) => /^PARAM\.SFO$/i.test(f.name)) ? { prefix: '', files: all } : bad('A PS3 save folder always has a PARAM.SFO file. None was found here.')); };
 const find = (files, name) => files.find((f) => f.name.toUpperCase() === name)?.data;
 const ps3Info = (files, prefix) => { const sfo = find(files, 'PARAM.SFO'); return { dir: sfoText(sfo, 'SAVEDATA_DIRECTORY') || prefix.split('/').slice(-2)[0] || 'SAVE', title: [sfoText(sfo, 'TITLE'), sfoText(sfo, 'SUB_TITLE')].filter(Boolean).join(', ').replace(/\s+/g, ' ') }; };
 const lockedIn = (pfd, files) => guarded(pfd).filter((e) => find(files, e.name.toUpperCase())?.length);
+const RPCS3 = /(^|\/)(B[CL][A-Z]{2}|NP[A-Z]{2}|MRTC)\d{5}[^/]*\/PARAM\.SFO$/i;
 const ps3 = system('ps3', 'Sony PlayStation 3', [
   folder({
     id: 'console', name: 'PS3 save (protected)', keys: 'ps3', keyIds: (p, o = {}) => { const raw = p[INFO]?.pfd || o.pfd; return raw && isPfd(raw) && lockedIn(pfdOpen(raw), filesOf(p)).length ? pfdKeys(raw) : []; }, usedBy: 'PS3 (PS3/SAVEDATA on a USB stick), Apollo Save Tool', kind: 'Console save', path: /(^|\/)PARAM\.PFD$/i, score: 96, inputs: [keyInput],
@@ -175,7 +182,7 @@ const ps3 = system('ps3', 'Sony PlayStation 3', [
     },
   }),
   folder({
-    id: 'rpcs3', name: 'RPCS3 save (not protected)', usedBy: 'RPCS3 (dev_hdd0/home/00000001/savedata), save editors', kind: 'Emulator', path: /(^|\/)(B[CL][A-Z]{2}|NP[A-Z]{2}|MRTC)\d{5}[^/]*\/PARAM\.SFO$/i, score: 80,
+    id: 'rpcs3', name: 'RPCS3 save (not protected)', usedBy: 'RPCS3 (dev_hdd0/home/00000001/savedata), save editors', kind: 'Emulator', path: RPCS3, score: 80, detect: (b) => (namesIn(b).some((n) => RPCS3.test(n)) && !pspFolder(b) ? 80 : 0),
     async read(b) { const r = await ps3Root(b); const raw = find(r.files, 'PARAM.PFD'); if (raw && isPfd(raw) && lockedIn(pfdOpen(raw), r.files).length) bad('This save comes from a PS3 and is locked. Choose “PS3 save (protected)”. If you already unlocked it with another tool, take PARAM.PFD out of the folder first.'); const info = ps3Info(r.files, r.prefix); return result(r.files.filter((f) => f.name.toUpperCase() !== 'PARAM.PFD'), raw ? { ...info, pfd: raw } : info, info.title ? [`Game: ${info.title}`] : []); },
     write: (p) => pack(filesOf(p), `${p[INFO]?.dir || 'SAVE'}/`, ['Copy this folder into RPCS3’s dev_hdd0/home/00000001/savedata.']),
   }),
@@ -194,16 +201,18 @@ async function sceRead(b, what, locked) {
 const product = (v, kind, sample) => (kind.test(String(v || '').trim()) ? String(v).trim().toUpperCase() : bad(`Type the game’s ID, such as ${sample}.`));
 const SERIAL = /^[A-Z]{4}\d{5}$/i; const serialIn = (list) => list.map((x) => x.match(/(?:^|_)([A-Z]{4}\d{5})(?=_|$)/i)?.[1]).filter(Boolean).pop()?.toUpperCase();
 const SAME_GAME = 'The game’s region and version should match. Start the game once and save first, and keep a copy of that save.';
-const VITA_LOCK = /(^|\/)sce_pfs\//i; const vitaRead = async (b) => { const r = await sceRead(b, 'PS Vita', VITA_LOCK); return result(r.files, { id: serialIn(r.at), dir: r.at.at(-1)?.replace(/^[A-Z]{4}\d{5}_/i, '') }, r.title ? [`Game: ${r.title}`] : []); };
+const VITA_LOCK = /(^|\/)sce_pfs\//i; const VITA_DIR = /^(?:(?:.*\/)?user\/\d\d\/savedata\/|(?:.*\/)?savegames\/)?([A-Z]{4}\d{5})(?:_[^/]*)?\//i;
+// Vita3K only makes “sce_sys” for games that ask for it, so its folders are also found by the game ID.
+const vitaRead = async (b) => { const all = await open(b); const one = all.some((f) => /(^|\/)sce_sys\/param\.sfo$/i.test(f.name) || VITA_LOCK.test(f.name)) ? null : below(all, VITA_DIR, 'PS Vita saves'); if (one) return result(one.files, { id: one.m[1].toUpperCase(), bare: true }); const r = await sceRead(b, 'PS Vita', VITA_LOCK); return result(r.files, { id: serialIn(r.at), dir: r.at.at(-1)?.replace(/^[A-Z]{4}\d{5}_/i, '') }, r.title ? [`Game: ${r.title}`] : []); };
 const vitaOptions = (p) => [textChoice('tid', 'Game ID', p[INFO]?.id || '', 'Nine characters, such as PCSE00120.')];
 const vita = system('vita', 'Sony PlayStation Vita', [
   folder({
-    id: 'vita3k', name: 'Vita3K folders', usedBy: 'Vita3K (the “ux0” folder)', kind: 'Emulator', path: /(^|\/)user\/\d\d\/savedata\/[^/]+\/(?!sce_pfs)/i, score: 92, read: vitaRead, options: vitaOptions,
+    id: 'vita3k', name: 'Vita3K folders', usedBy: 'Vita3K (the “ux0” folder)', kind: 'Emulator', path: /(^|\/)user\/\d\d\/savedata\/[^/]+\/(?!sce_pfs)|^PC[A-Z]{2}\d{5}\/(?!sce_pfs)/i, score: 92, read: vitaRead, options: vitaOptions,
     write(p, o) { const id = product(o.tid || p[INFO]?.id, SERIAL, 'PCSE00120'); return pack(filesOf(p), `ux0/user/00/savedata/${id}/`, ['Copy the “ux0” folder over the one in Vita3K’s storage folder.', SAME_GAME]); },
   }),
   folder({
     id: 'apollo', name: 'Decrypted save for a PS Vita', usedBy: 'PS Vita with Apollo Save Tool (data/savegames)', kind: 'Console save manager', path: /(^|\/)[A-Z]{4}\d{5}_[^/]+\/sce_sys\//i, score: 94, read: vitaRead, options: vitaOptions,
-    write(p, o) { const id = product(o.tid || p[INFO]?.id, SERIAL, 'PCSE00120'); return pack(filesOf(p), `data/savegames/${id}_${p[INFO]?.dir || id}/`, ['Copy the “data” folder to ux0: on the PS Vita, then import the save with Apollo Save Tool. It encrypts the save for that console.', SAME_GAME]); },
+    write(p, o) { const id = product(o.tid || p[INFO]?.id, SERIAL, 'PCSE00120'); return pack(filesOf(p), `data/savegames/${id}_${p[INFO]?.dir || id}/`, ['Copy the “data” folder to ux0: on the PS Vita, then import the save with Apollo Save Tool. It encrypts the save for that console.', SAME_GAME, ...(p[INFO]?.bare ? ['This save has no “sce_sys/param.sfo”, because Vita3K did not make one. If the import fails, copy that file from a save the same game made on your PS Vita.'] : [])]); },
   }),
 ]);
 const PS4_LOCK = /(^|\/)SAVEDATA\/[0-9a-f]{16}\/CUSA\d{5}\//i; const ps4Read = async (b) => { const r = await sceRead(b, 'PlayStation 4', PS4_LOCK); return result(r.files, { id: (r.sfo && sfoText(r.sfo, 'TITLE_ID')) || serialIn(r.at), dir: (r.sfo && sfoText(r.sfo, 'SAVEDATA_DIRECTORY')) || r.at.at(-1)?.replace(/^[0-9a-f]{8}_CUSA\d{5}_/i, '') }, r.title ? [`Game: ${r.title}`] : []); };

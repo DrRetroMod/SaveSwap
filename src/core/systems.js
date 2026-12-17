@@ -75,11 +75,11 @@ const nes = {
     },
     wiiFormat('F', ['sram'], (d) => ({ sram: d.slice(64, 64 + 8 * K) })),
     advance('pocketnes', 'PocketNES (GBA)', 'sram', 'PocketNES on GBA flash carts', ['esv', 'sav', 'srm']),
-    { id: 'neon64', name: 'Neon64 (N64)', ext: ['srm'], usedBy: 'Neon64 on EverDrive 64', kind: 'Emulator on a flash cart', carries: ['sram'], detect: (b) => (fc.isNeon64(b) ? 97 : 0), read: (b) => ({ parts: { sram: fc.neon64Read(b) } }), write: (p) => (p.sram.length > 8 * K ? bad('Neon64 only holds 8 KB saves.') : one(fc.neon64Write(p.sram))) },
+    { id: 'neon64', name: 'Neon64 (N64)', ext: ['srm'], usedBy: 'Neon64 on EverDrive 64', kind: 'Emulator on a flash cart', carries: ['sram'], detect: (b) => (fc.isNeon64(b) ? 97 : 0), read: (b) => ({ parts: { sram: fc.neon64Read(b) } }), write: (p) => (p.sram.length > 8 * K ? bad('Neon64 only holds 8 KB saves.') : one(fc.neon64Write(resize(p.sram, 8 * K, 0xff)))) },
     {
       id: 'ed64', name: 'EverDrive 64 NES emulator', ext: ['srm'], usedBy: 'NES emulator built into EverDrive 64', kind: 'Emulator on a flash cart', carries: ['sram'],
       detect: (b) => (b.length === 128 * K && !fc.isNeon64(b) && b.slice(64 * K).every((v) => v === 0xaa) ? 90 : 0),
-      read: (b) => ({ parts: { sram: fc.unAA(b) } }), write: (p) => one(concat(p.sram, filled(Math.max(0, 128 * K - p.sram.length), 0xaa))),
+      read: (b) => ({ parts: { sram: fc.unAA(b) } }), write(p) { const d = resize(p.sram, Math.max(8 * K, p.sram.length), 0xff); return one(concat(d, filled(Math.max(0, 128 * K - d.length), 0xaa))); }, // 0xAA marks the unused part.
     },
     retron5(),
   ],
@@ -104,7 +104,7 @@ const snes = {
 };
 
 // ---------- Game Boy / Color ----------
-const GB_SIZES = range(512, 128 * K);
+const GB_SIZES = range(256, 128 * K); // 256 bytes is the EEPROM of the tilt sensor cartridges (Kirby Tilt 'n' Tumble).
 function gbRead(b) {
   const size = GB_SIZES.filter((s) => s <= b.length).pop();
   if (!size) bad(`${fmtSize(b.length)} is too small for a Game Boy save.`);
@@ -162,7 +162,7 @@ const gb = {
     advance('goomba', 'Goomba (GBA)', 'sram', 'Goomba and Goomba Color on GBA flash carts', ['esv', 'srm', 'sav']),
     {
       id: 'gb64', name: 'GB64 (N64)', ext: ['fla'], usedBy: 'GB64 on EverDrive 64', kind: 'Emulator on a flash cart', carries: ['sram'], detect: (b) => (fc.isGb64(b) ? 97 : 0), read: async (b) => ({ parts: { sram: await fc.gb64Read(b) } }),
-      options: () => [choice('color', 'Game type', [{ value: 'gb', label: 'Game Boy' }, { value: 'gbc', label: 'Game Boy Color' }])], write: async (p, o) => one(await fc.gb64Write(p.sram, o.color === 'gbc')),
+      options: (p) => [choice('color', 'Game type', [{ value: 'gb', label: 'Game Boy' }, { value: 'gbc', label: 'Game Boy Color' }], p.sram.length === 64 * K ? 'gbc' : 'gb')], write: async (p, o) => (p.sram.length === 64 * K && o.color !== 'gbc' ? bad('A 64 KB save only fits here as a Game Boy Color game. Set Game type to Game Boy Color.') : one(await fc.gb64Write(p.sram, o.color === 'gbc'))),
     },
     stateFormat('Gambatte, RetroArch Gambatte', 'sram', [st.gambatte]), retron5(),
   ],
@@ -180,7 +180,9 @@ const gba = {
         if (!size) bad(`${fmtSize(b.length)} is too small for a Game Boy Advance save.`);
         const extra = b.slice(size); const parts = { save: b.slice(0, size) };
         const date = clk.misterDateRead(extra); if (extra.length === 16) parts.rtc = extra; else if (date) parts.rtc = clk.gbaFromDate(date);
-        return { parts, notes: extra.length && !parts.rtc ? [`Ignored ${fmtSize(extra.length)} after the save data.`] : [] };
+        const used = GBA_SIZES.find((s) => isBlank(b.slice(s, size))); const notes = extra.length && !parts.rtc ? [`Ignored ${fmtSize(extra.length)} after the save data.`] : [];
+        if (size === 128 * K && used <= 32 * K && !isBlank(parts.save)) notes.push(`Only the first ${fmtSize(used)} of this 128 KB file hold data. RetroArch pads saves this way. If another emulator does not see the save, choose a smaller File size.`);
+        return { parts, notes };
       },
     }, (b) => clk.isMesenGba(b) || clk.isGbaClock(b), (b) => (clk.isMesenGba(b) ? clk.mesenGbaRead(b).rtc : b.length === 16 ? b : bad('This clock file is not from Mesen or mGBA.'))),
     clockFile('rtcmesen', 'Mesen clock file', ['rtc'], 'Mesen', clk.isMesenGba, clk.mesenGbaRead, clk.mesenGbaWrite),
@@ -248,14 +250,17 @@ export function n64Order(b) {
   return null;
 }
 const ORDER_NOTE = 'The byte order could not be proven from this file. If the game does not see the save, choose the other byte order as the source.';
+// Some emulator versions write only the first part of a FlashRAM save.
+const shortFlash = (part, b) => part === 'flash' && b.length >= 16 * K && b.length < 128 * K && b.length % (16 * K) === 0 && b.length !== 32 * K;
 function n64File(part, ext, order) {
   const cart = order === 'cart'; const label = part === 'sram' ? 'SRAM' : 'FlashRAM';
   const turn = (b) => (cart ? b : swapBytes(b, 4));
   return {
     id: `${part}-${order}`, name: `${label}, ${cart ? 'cartridge' : 'emulator'} byte order`, ext: [ext], kind: cart ? 'Cartridge dump / flash cart' : 'Emulator / FPGA', carries: [part], order,
     usedBy: cart ? 'Cartridge dumpers, EverDrive 64, SummerCart64, ares (.ram / .flash), Gopher64' : 'Project64, Mupen64Plus, OpenEmu, M64Plus FZ, Delta, MiSTer',
-    detect(b) { if (!N64[part].includes(b.length)) return 0; const found = n64Order(b); return found === order ? 95 : found ? 4 : cart ? 10 : 11; },
-    read(b) {
+    detect(b, name) { if (shortFlash(part, b)) return /\.fla$/i.test(name) ? (cart ? 10 : 11) : 0; if (!N64[part].includes(b.length)) return 0; const found = n64Order(b); return found === order ? 95 : found ? 4 : cart ? 10 : 11; },
+    read(d) {
+      const short = shortFlash(part, d); const b = short ? resize(d, 128 * K, 0xff) : d; if (short) { const r = this.read(b); return { ...r, notes: [`This file is ${fmtSize(d.length)} instead of 128 KB. The missing end was filled with empty FlashRAM. Check the save in the game.`, ...r.notes] }; }
       if (!N64[part].includes(b.length)) bad(`An N64 ${label} save is ${N64[part].map(fmtSize).join(' or ')}, but this file is ${fmtSize(b.length)}.`);
       const found = n64Order(b);
       if (found === 'v64') return { parts: { [part]: swapBytes(b, 2) }, notes: ['This file had every 2 bytes swapped (v64 order). That was corrected.'] };
@@ -285,15 +290,15 @@ const n64 = {
       detect: (b) => (b.length === 0x48800 ? 95 : 0),
       read(b) {
         if (b.length < 0x48800) bad('A RetroArch N64 save is 290 KB (296,960 bytes).');
-        const parts = {};
+        const parts = {}; let turned = false;
         for (const [k, [o, n]] of Object.entries(SRM)) {
           const d = b.slice(o, o + n);
           if (isBlank(d)) continue;
           if (k === 'eeprom') parts[k] = trimEep(d);
-          else if (k.startsWith('pak')) { if (nin.isPak(d) ? nin.pakList(d).length : true) parts[k] = d; } else parts[k] = swapBytes(d, 4);
+          else if (k.startsWith('pak')) { const t = nin.isPak(d) ? d : swapBytes(d, 4); if (!nin.isPak(t)) parts[k] = d; else if (nin.pakList(t).length) { parts[k] = t; if (t !== d) turned = true; } } else parts[k] = swapBytes(d, 4);
         }
         if (!Object.keys(parts).length) bad('This RetroArch save is empty: no save chip or Controller Pak in it has any data.');
-        return { parts, notes: b.length > 0x48800 ? ['64DD disk data in this file is not converted.'] : [] };
+        return { parts, notes: [...(b.length > 0x48800 ? ['64DD disk data in this file is not converted.'] : []), ...(turned ? ['The Controller Pak in this file had every 4 bytes swapped. That was corrected.'] : [])] };
       },
       write(p) {
         if (p.sram?.length > 0x8000) bad('This game uses 96 KB of SRAM, which does not fit in a RetroArch N64 save.');
@@ -533,7 +538,7 @@ const sms = {
       read(b) {
         if (!b.length || b.length > 128 * K) bad(`${fmtSize(b.length)} is not a valid size for this system.`);
         if (b.length === 32 * K && !isBlank(b) && [1, 2, 3].every((i) => same(b.slice(0, 8 * K), b.slice(i * 8 * K, (i + 1) * 8 * K)))) return { parts: { sram: b.slice(0, 8 * K) }, notes: ['The cartridge reader saved the same 8 KB four times. One copy was kept.'] };
-        return isExpanded(b) ? { parts: { sram: collapse(b) }, notes: ['This file had a spare byte before every data byte. Those were removed.'] } : { parts: { sram: b } };
+        return isExpanded(b) && mdSpread(b) ? { parts: { sram: collapse(b) }, notes: ['This file had a spare byte before every data byte. Those were removed.'] } : { parts: { sram: b } };
       },
     },
     padded('mister', 'MiSTer', 'MiSTer SMS core', 32 * K),
@@ -549,13 +554,15 @@ const sms = {
 const tidy = (b, min) => { const t = trimTail(b); return t.data.length ? resize(t.data, Math.max(min, ceilPow2(t.data.length)), t.fill) : bad('This save is empty.'); };
 const mdCompact = (b) => { const t = trimTail(b); if (!t.data.length) bad('This save is empty.'); return ceilPow2(t.data.length) < 512 ? { direct: tidy(b, 128) } : { sram: tidy(b, 8 * K) }; };
 const MD_GUESS = 'This file does not say which chip the game uses. Saves under 512 bytes are treated as EEPROM, everything else as battery SRAM.';
+// The same byte everywhere also looks like a doubled save. Other consoles leave unused memory like that.
+const mdSpread = (b) => new Set(b.filter((v) => v !== 0 && v !== 0xff)).size > 1;
 const mdWrite = (p) => p.sram || p.direct;
 const md = {
   id: 'md', name: 'Sega Genesis / Mega Drive / 32X', parts: { sram: 'Battery SRAM', direct: 'EEPROM or 16-bit save' },
   formats: [
     {
       id: 'raw', name: 'Raw save, 16-bit layout', ext: ['srm', 'sav'], usedBy: 'RetroArch (Genesis Plus GX, PicoDrive), Kega Fusion, Mega EverDrive, Retrode, cartridge dumpers', kind: 'Emulator / cartridge dump', carries: ['sram', 'direct'], ra: true,
-      detect: (b) => (b.length <= 128 * K && isExpanded(trimTail(b).data.length % 2 ? b.slice(0, trimTail(b).data.length + 1) : trimTail(b).data) ? 35 : range(128, 64 * K).includes(b.length) ? 6 : 0),
+      detect: (b, name) => (b.length <= 128 * K && mdSpread(b) && isExpanded(trimTail(b).data.length % 2 ? b.slice(0, trimTail(b).data.length + 1) : trimTail(b).data) ? 35 : range(128, 64 * K).includes(b.length) ? 6 : b.length > 128 && b.length < 64 * K && b.at(-1) !== 0xff && !isBlank(b) && /\.srm$/i.test(name) ? 4 : 0), // Genesis Plus GX cuts the empty end off.
       read(b) {
         if (!b.length || b.length > 128 * K) bad(`${fmtSize(b.length)} is not a valid size for this system.`);
         const t = trimTail(b); if (!t.data.length) bad('This save is empty.');
@@ -634,7 +641,7 @@ const saturn = {
     },
     {
       id: 'saroomems', name: 'Saroo cartridge memory', ext: ['bin'], usedBy: 'Saroo (SS_MEMS.BIN)', kind: 'Flash cart', carries: ['internal', 'cart'], detect: (b) => (scdsat.isSarooCart(b) ? 98 : 0),
-      read: (b) => ({ parts: satHold(scdsat.sarooCartList(b)) }), write: (p) => ({ files: [{ bytes: scdsat.sarooCartBuild(satSaves(p)), name: 'SS_MEMS', ext: 'BIN' }], notes: ['This replaces every save in the Saroo’s SS_MEMS.BIN. To keep the ones already there, open that file first and add this save under Saves.'] }),
+      read: (b) => ({ parts: satHold(scdsat.sarooCartList(b)) }), write: (p) => ({ files: [{ bytes: scdsat.sarooCartBuild(satSaves(p).length ? satSaves(p) : bad('This memory holds no saves, so there is nothing to put on a Saroo.')), name: 'SS_MEMS', ext: 'BIN' }], notes: ['This replaces every save in the Saroo’s SS_MEMS.BIN. To keep the ones already there, open that file first and add this save under Saves.'] }),
     },
     {
       id: 'saroosave', name: 'Saroo per-game memory', ext: ['bin'], usedBy: 'Saroo (SS_SAVE.BIN)', kind: 'Flash cart', carries: ['internal', 'cart'], readOnly: 'Saroo ties each game’s slot to its disc, so this app only reads this file. Saroo can copy saves in from SS_MEMS.BIN.', detect: (b) => (scdsat.isSarooSave(b) ? 98 : 0),

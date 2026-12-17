@@ -9,7 +9,7 @@ import { maxRead, maxWrite, ps2Blank, ps2Build, ps2Deleted, ps2Entry, ps2List } 
 import { isSarooCart, sarooCartBuild, sarooCartList, scdBuild, scdList } from '../src/core/cards-sega2.js';
 import { aesCbc, packLzari, sha256, unLzari, unLzo, lzo, zipList, zipStore } from '../src/core/codecs.js';
 import { diff, findAll, patchApply, patchText, sums, toBytes } from '../src/core/edit.js';
-import { pspDecrypt, sfoCheck } from '../src/core/psp.js';
+import { pspDecrypt, pspEncrypt, sfoCheck } from '../src/core/psp.js';
 import { KEY_GROUPS, findKeys, has, keyState, savedKeys, setKeys } from '../src/core/keys.js';
 import { convert, detect, optionsFor, read, targets, unwrap, verify, write } from '../src/core/convert.js';
 import { commonSystems, convertMany, inspect } from '../src/core/batch.js';
@@ -498,4 +498,57 @@ test('the console list covers every format, from A to Z', async () => {
   const { CONSOLES, formatsOf } = await import('../src/core/consoles.js'); const { SYSTEMS_AZ } = await import('../src/core/systems.js');
   for (const s of SYSTEMS) { const rows = CONSOLES.filter((c) => c.id === s.id); assert.ok(rows.length, s.id); for (const f of s.formats) assert.ok(rows.some((c) => formatsOf(c, s).includes(f)), `${s.id}/${f.id}`); for (const c of rows) assert.ok(!c.only || c.only.length === formatsOf(c, s).length, c.name); }
   for (const list of [CONSOLES, SYSTEMS_AZ]) { const n = list.map((x) => x.name); assert.deepEqual(n, [...n].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))); assert.equal(new Set(n).size, n.length); }
+});
+
+// Each case below was first seen in saves from real emulators. The data here is made up.
+test('layouts found in real emulator folders', async () => {
+  const eq = (a, b) => assert.ok(same(a, b)); const bytes = (r) => r.files[0].bytes;
+  // PPSSPP leaves the 16-byte padding out of the file, but counts it as zeros in the checksum.
+  const key = noise(16, 9); const data = put(filled(4100), 50, 'words'); const f = (await write('psp', 'enc', { data, sfo }, { key: hex(key), inner: 'DATA.BIN' })).files;
+  const cut = f[0].bytes.slice(0, 16 + 4100); const r = pspDecrypt(cut, { key }); eq(r.data, data);
+  assert.throws(() => pspDecrypt(cut, { key: noise(16, 3) }), /does not open/);
+  const enc = (d) => pspEncrypt(d, { key: hex(key), sfo, name: 'DATA.BIN' }, noise(16, 4)); const tail = enc(data).data.slice(-12); const z = enc(concat(data, tail)); assert.ok(z.data.slice(-12).every((v) => v === 0));
+  const p = pspDecrypt(z.data.slice(0, -12), { key, sfo: z.sfo }); assert.ok(p.proven); eq(p.data, data);
+
+  // Controller Pak stored with every 4 bytes swapped, as older RetroArch cores did.
+  const pak = pakBuild([pakSave('NAAA', 3, 7)]); const srm = filled(0x48800, 0xff); srm.set(swapBytes(pak, 4), 0x800); srm.set(swapBytes(pakBuild([]), 4), 0x8800);
+  const n = await read(srm, 'n64', 'srm'); assert.deepEqual(Object.keys(n.parts), ['pak1']); eq(n.parts.pak1, pak); assert.match(n.notes.join(), /swapped/);
+
+  // FlashRAM file that stops early.
+  const part = noise(48 * 1024); const fla = await read(part, 'n64', 'flash-emu'); assert.equal(fla.parts.flash.length, 131072); eq(bytes(await write('n64', 'flash-emu', fla.parts, {})).slice(0, part.length), part);
+  assert.match(fla.notes.join(), /instead of 128 KB/); assert.equal(detect(part, 'game.fla').candidates[0].format, 'flash-emu'); assert.ok(!detect(part, 'game.srm').candidates.some((c) => c.system === 'n64'));
+
+  // One byte value everywhere is unused memory, not a Mega Drive save.
+  assert.equal(detect(put(filled(2048), 0, filled(1200, 0x60)), 'game.srm').certain, false);
+  assert.ok(detect(noise(256), 'tilt.sav').candidates.some((c) => c.system === 'gb')); eq((await read(noise(256), 'gb', 'raw')).parts.sram, noise(256));
+  assert.ok(detect(put(noise(5248), 5247, [7]), 'game.srm').candidates.some((c) => c.system === 'md')); assert.equal(detect(noise(777), 'x.srm').certain, false);
+
+  // Small saves in N64-hosted emulators, and what does not fit.
+  for (const to of ['neon64', 'ed64']) { const p = { sram: noise(2048) }; const w = await write('nes', to, p, {}); assert.equal((await verify('nes', to, p, w)).level, 'padded'); }
+  const big = { sram: noise(65536) }; await assert.rejects(write('gb', 'gb64', big, { color: 'gb' }), /Game Boy Color/); assert.equal((await verify('gb', 'gb64', big, await write('gb', 'gb64', big, { color: 'gbc' }))).level, 'same');
+  await assert.rejects(write('saturn', 'saroomems', { internal: saturnBlank(SAT_INTERNAL) }, {}), /no saves/);
+  assert.match((await read(put(filled(131072, 0xff), 0, noise(8192)), 'gba', 'raw')).notes.join(), /first 8 KB/);
+});
+
+test('one game’s own folder opens without the folders around it', async () => {
+  const zip = (o) => zipStore(Object.entries(o).map(([name, data]) => ({ name, data }))); const d = noise(64); const U = '0123456789ABCDEF0123456789ABCDEF';
+  const cases = [
+    ['3ds', 'azahar', { '00123400/data/00000001/main': d }, 'title/00040000/00123400/data/00000001/main'],
+    ['3ds', 'azahar', { '00000123/user/main': d, '00000123/icon': d }, 'extdata/00000000/00000123/user/main'],
+    ['wiiu', 'cemu', { '10101010/user/80000001/main': d, '10101010/meta/meta.xml': d }, 'usr/save/00050000/10101010/user/80000001/main'],
+    ['switch', 'yuzu', { '0100AAAABBBB0000/main': d }, '/0100AAAABBBB0000/main'],
+    ['switch', 'yuzu', { [`nand/user/save/${U}/0100AAAABBBB0000/main`]: d }, `save/0000000000000000/${U}/0100AAAABBBB0000/main`],
+    ['vita', 'vita3k', { 'PCSB00000/main': d }, 'savedata/PCSB00000/main'],
+    ['vita', 'vita3k', { 'ux0/user/00/savedata/PCSB00000/main': d, 'ux0/user/00/savedata/PCSB00000/sce_sys/safemem.dat': d }, 'savedata/PCSB00000/main'],
+  ];
+  for (const [sys, fmt, files, want] of cases) {
+    const b = zip(files); const hit = detect(b, 'folder.zip'); assert.ok(hit.certain, want); assert.deepEqual([hit.candidates[0].system, hit.candidates[0].format], [sys, fmt]);
+    const { parts } = await read(b, sys, fmt); assert.ok(same(parts.main || parts['80000001/main'], d), want);
+    const o = Object.fromEntries(optionsFor(sys, fmt, parts).map((x) => [x.id, x.value])); const w = await write(sys, fmt, parts, o, 'x');
+    assert.ok(zipList(w.files[0].bytes).some((x) => x.name.endsWith(want)), want); assert.equal((await verify(sys, fmt, parts, w, o)).level, 'same');
+  }
+  // A PSP save folder has a name a PS3 save could have. PARAM.SFO says which it is.
+  const sf = (cat) => { const s = filled(36 + 12 + 4); put(s, 0, '\0PSF'); put32(s, 8, 36, true); put32(s, 12, 48, true); put32(s, 16, 1, true); put16(s, 20, 0, true); put32(s, 24, 3, true); put32(s, 28, 4, true); put32(s, 32, 0, true); put(s, 36, 'CATEGORY'); put(s, 48, cat); return s; };
+  const of = (cat) => zip({ 'NPUZ00000/PARAM.SFO': sf(cat), 'NPUZ00000/DATA.BIN': d });
+  assert.equal(detect(of('MS'), 'folder.zip').candidates.length, 0); await assert.rejects(read(of('MS'), 'ps3', 'rpcs3'), /PSP save/); assert.equal(detect(of('SD'), 'folder.zip').candidates[0].system, 'ps3');
 });
