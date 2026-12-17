@@ -1,15 +1,13 @@
-<p align="center"><img src="docs/logo.svg" width="128" alt="SaveSwap logo"></p>
-
-# SaveSwap
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/title-dark.svg"><img src="docs/title-light.svg" width="620" alt="SaveSwap"></picture></h1>
 
 Converts and edits game saves for 40 consoles and handhelds: emulator saves, cartridge dumps, memory cards, flash carts and official re-releases. It reads what is inside a file, then offers only the formats that the same console uses. It runs offline and never changes the file you open.
 
 ## Use it
 
-Build it first (see [Build](#build)). The results go in `dist`.
+Download it from [Releases](https://github.com/DrRetroMod/SaveSwap/releases/latest).
 
-- **Mac app:** `dist/SaveSwap.app`. Open it, then drop a save on the window.
-- **Any computer:** open `dist/SaveSwap.html` in a current browser. It is one file and needs no internet.
+- **Mac app** (macOS 13 or later): unzip it, open it, then drop a save on the window. It is not notarized by Apple, so the first time macOS blocks it: go to System Settings, Privacy & Security, and choose Open Anyway.
+- **Any computer:** download the `.html` file and open it in a current browser. It is one file and needs no internet.
 
 | Tab | What it does |
 |---|---|

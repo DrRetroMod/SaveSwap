@@ -7,7 +7,8 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 app="$tmp/SaveSwap.app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$tmp/i.iconset"
 cp "dist/SaveSwap.html" "$app/Contents/Resources/index.html"
 cp mac/Info.plist "$app/Contents/Info.plist"
-swiftc -O mac/Main.swift -o "$app/Contents/MacOS/SaveSwap"
+for a in arm64 x86_64; do swiftc -O -target $a-apple-macos13.0 mac/Main.swift -o "$tmp/$a"; done
+lipo -create "$tmp/arm64" "$tmp/x86_64" -output "$app/Contents/MacOS/SaveSwap"
 swiftc mac/icon.swift -o "$tmp/icon" && "$tmp/icon" "$tmp/icon.png"
 for s in 16 32 128 256 512; do
   sips -z $s $s "$tmp/icon.png" --out "$tmp/i.iconset/icon_${s}x${s}.png" >/dev/null
