@@ -15,6 +15,7 @@ import * as p2 from './cards-ps2.js';
 import * as fc from './flashcart.js';
 import * as st from './states.js';
 import * as wii from './wii.js';
+import * as clk from './clocks.js';
 import { sha256, aesCbc } from './codecs.js';
 import { K, bad, choice, entryChoice, needRom, nsoRaw, one, padded, pick, range, raw, retron5, romChoice, sizeChoice } from './kit.js';
 import { MORE } from './systems-more.js';
@@ -40,11 +41,21 @@ const advance = (kind, name, part, usedBy, ext, fix = (d) => d) => ({
   options: () => [romChoice()], write: (p, o) => one(fc.advanceWrite(p[part], needRom(o), kind)),
 });
 
+/** Optional clock file that some emulators keep next to the save. */
+const clockInput = (fits) => [{ id: 'rtc', label: 'Clock file (.rtc)', hint: 'Some emulators keep the cartridge’s clock in its own file. Add it to carry the clock over too.', match: /\.rtc$/i, fits }];
+const clockFile = (id, name, ext, usedBy, is, read, write) => ({
+  id, name, ext, usedBy, kind: 'Emulator', carries: ['rtc'], detect: (b) => (is(b) ? 40 : 0),
+  read(b) { if (!is(b)) bad(`This is not a clock file from ${usedBy}.`); const r = read(b); return r.rtc ? { parts: { rtc: r.rtc }, notes: r.notes } : { parts: { rtc: r } }; },
+  write(p) { const r = write(p.rtc); return r.b ? one(r.b, r.notes) : one(r); },
+});
+const withClock = (f, fits, parse) => ({ ...f, inputs: clockInput(fits), read(b, ctx = {}) { const r = f.read(b, ctx); return ctx.rtc ? { parts: { ...r.parts, rtc: parse(ctx.rtc) }, notes: r.notes || [] } : r; } });
+
 const NES_SIZES = range(512, 128 * K);
 const nes = {
-  id: 'nes', name: 'NES / Famicom', parts: { sram: 'Battery save' },
+  id: 'nes', name: 'NES / Famicom', parts: { sram: 'Battery save', eeprom: 'Cartridge EEPROM' },
   formats: [
     raw({ name: 'Raw battery save', ext: ['srm', 'sav'], usedBy: 'RetroArch (.srm), Mesen, FCEUX, Nestopia, EverDrive N8, cartridge dumpers', sizes: NES_SIZES, ra: true }),
+    { ...raw({ id: 'eep', name: 'Cartridge EEPROM', ext: ['eeprom', 'sav', 'srm'], usedBy: 'Mesen (.eeprom), for Bandai games with an EEPROM chip', sizes: [128, 256], part: 'eeprom' }), detect: (b) => ([128, 256].includes(b.length) ? 4 : 0), kind: 'Emulator', options: () => [], write: (p) => one(p.eeprom) },
     padded('mister', 'MiSTer', 'MiSTer NES core', 32 * K),
     {
       id: 'nso', name: 'Nintendo Switch Online / NES Classic', ext: ['sram'], usedBy: 'Switch Online NES app, NES Classic Edition', kind: 'Official service', carries: ['sram'],
@@ -67,10 +78,13 @@ const nes = {
   ],
 };
 const SNES_SIZES = range(512, 128 * K);
+const snesClock = (b) => (clk.isSnes9xRtc(b) ? b : clk.isBsnesRtc(b) ? clk.bsnesRead(b) : bad('This clock file is not from Snes9x, bsnes or ares.'));
 const snes = {
-  id: 'snes', name: 'SNES / Super Famicom', parts: { sram: 'Battery save' },
+  id: 'snes', name: 'SNES / Super Famicom', parts: { sram: 'Battery save', rtc: 'Real-time clock' },
   formats: [
-    raw({ name: 'Raw battery save', ext: ['srm', 'sav'], usedBy: 'RetroArch, Snes9x, bsnes, ZSNES, SD2SNES / FXPAK, MiSTer, cartridge dumpers', sizes: SNES_SIZES, ra: true }),
+    withClock(raw({ name: 'Raw battery save', ext: ['srm', 'sav', 'ram'], usedBy: 'RetroArch, Snes9x, bsnes, ares, ZSNES, SD2SNES / FXPAK, MiSTer, cartridge dumpers', sizes: SNES_SIZES, ra: true }), (b) => clk.isSnes9xRtc(b) || clk.isBsnesRtc(b), snesClock),
+    clockFile('rtcsnes9x', 'Snes9x clock file', ['rtc'], 'Snes9x', clk.isSnes9xRtc, (b) => b, (r) => r),
+    clockFile('rtcbsnes', 'bsnes and ares clock file', ['rtc'], 'bsnes, ares', clk.isBsnesRtc, clk.bsnesRead, clk.bsnesWrite),
     nsoRaw(SNES_SIZES),
     {
       id: 'classic', name: 'SNES Classic Edition', ext: ['sram'], usedBy: 'SNES Classic Edition (cartridge.sram)', kind: 'Official console', carries: ['sram'],
@@ -87,28 +101,43 @@ const GB_SIZES = range(512, 128 * K);
 function gbRead(b) {
   const size = GB_SIZES.filter((s) => s <= b.length).pop();
   if (!size) bad(`${fmtSize(b.length)} is too small for a Game Boy save.`);
-  const extra = b.slice(size);
+  const extra = b.slice(size); const n = extra.length;
   const parts = { sram: b.slice(0, size) }; const notes = [];
-  if (extra.length === 44 || extra.length === 48) parts.rtc = resize(extra, 48, 0);
-  else if (extra.length) notes.push(`Ignored ${fmtSize(extra.length)} after the save data that is not a clock format this app knows.`);
+  if (n === 44 || n === 48) parts.rtc = resize(extra, 48, 0);
+  else if (clk.isMisterGb(extra)) parts.rtc = clk.misterGbRead(extra);
+  else if (n) { parts.tail = extra; notes.push(`${fmtSize(n)} after the save data: ${clk.GB_TAILS[n] || 'not a layout this app knows'}. It is kept unchanged, and only “Battery save + other clock data” can hold it.`); }
   return { parts, notes };
 }
+const gbAnyClock = (b) => (b.length === 48 ? b : b.length === 44 ? resize(b, 48, 0) : clk.isGambatteRtc(b) ? clk.gambatteRead(b) : clk.isMesenRtc(b) ? clk.mesenRead(b) : clk.isAresRtc(b) ? clk.aresRead(b) : bad('This clock file is not from mGBA, Gambatte, Mesen or ares.'));
+const isGbClock = (b) => b.length === 48 || clk.isGambatteRtc(b) || clk.isMesenRtc(b) || clk.isAresRtc(b);
 const gbClock = (id, name, usedBy, len) => ({
   id, name, ext: ['sav'], usedBy, kind: 'Emulator', carries: ['sram', 'rtc'], needs: ['sram', 'rtc'],
   detect: (b) => (GB_SIZES.includes(b.length - len) ? 60 : 0), read: gbRead,
   write: (p) => one(concat(p.sram, p.rtc.slice(0, len))),
 });
 const gb = {
-  id: 'gb', name: 'Game Boy / Game Boy Color', parts: { sram: 'Battery save', rtc: 'Real-time clock' },
+  id: 'gb', name: 'Game Boy / Game Boy Color', parts: { sram: 'Battery save', rtc: 'Real-time clock', tail: 'Other clock data' },
   formats: [
-    { ...raw({ name: 'Raw battery save (no clock)', ext: ['srm', 'sav'], usedBy: 'RetroArch, SameBoy, Gambatte, EverDrive GB, MiSTer, cartridge dumpers', sizes: GB_SIZES, ra: true }), read: gbRead },
-    gbClock('rtc48', 'Battery save + 48-byte clock', 'mGBA, VBA-M', 48),
+    withClock({ ...raw({ name: 'Raw battery save (no clock)', ext: ['srm', 'sav', 'ram'], usedBy: 'RetroArch, SameBoy, Gambatte, Mesen, ares, EverDrive GB, MiSTer, cartridge dumpers', sizes: GB_SIZES, ra: true }), read: gbRead }, isGbClock, gbAnyClock),
+    gbClock('rtc48', 'Battery save + 48-byte clock', 'mGBA, VBA-M, SameBoy, BGB, FlashGBX', 48),
     gbClock('rtc44', 'Battery save + 44-byte clock', 'Older VisualBoyAdvance builds', 44),
     {
       id: 'rtcfile', name: 'RetroArch clock file', ext: ['rtc'], usedBy: 'RetroArch with the mGBA core only', kind: 'Emulator', carries: ['rtc'],
       detect: (b) => (b.length === 48 ? 20 : 0),
       read: (b) => (b.length === 48 ? { parts: { rtc: b } } : bad('Only the mGBA core’s 48-byte .rtc file is supported. Other cores use their own clock layouts.')),
       write: (p) => one(p.rtc),
+    },
+    clockFile('rtcgambatte', 'Gambatte clock file', ['rtc'], 'RetroArch Gambatte', clk.isGambatteRtc, clk.gambatteRead, clk.gambatteWrite),
+    clockFile('rtcmesen', 'Mesen clock file', ['rtc'], 'Mesen', clk.isMesenRtc, clk.mesenRead, clk.mesenWrite),
+    clockFile('rtcares', 'ares clock file', ['rtc'], 'ares', clk.isAresRtc, clk.aresRead, clk.aresWrite),
+    {
+      id: 'mister', name: 'MiSTer save with clock', ext: ['sav'], usedBy: 'MiSTer Gameboy core (games with a clock)', kind: 'FPGA', carries: ['sram', 'rtc'], needs: ['sram', 'rtc'],
+      detect: (b) => (GB_SIZES.includes(b.length - 512) && clk.isMisterGb(b.slice(-512)) ? 92 : 0), read: gbRead,
+      write(p) { const r = clk.misterGbWrite(p.rtc); return one(concat(p.sram, r.b), r.notes); },
+    },
+    {
+      id: 'tail', name: 'Battery save + other clock data', ext: ['sav'], usedBy: 'SameBoy, mGBA and FlashGBX, for games with a HuC-3 or TAMA5 clock', kind: 'Emulator', carries: ['sram', 'tail'], needs: ['sram', 'tail'],
+      detect: (b) => (Object.keys(clk.GB_TAILS).some((n) => GB_SIZES.includes(b.length - n)) ? 45 : 0), read: gbRead, write: (p) => one(concat(p.sram, p.tail), ['Each emulator has its own layout for this clock. The file works in the emulator it came from; others may ignore the clock.']),
     },
     {
       id: 'nso', name: 'Nintendo Switch Online', ext: ['sram'], usedBy: 'Switch Online Game Boy app', kind: 'Official service', carries: ['sram'],
@@ -137,16 +166,17 @@ const GBA_SIZES = [512, 8 * K, 32 * K, 64 * K, 128 * K];
 const gba = {
   id: 'gba', name: 'Game Boy Advance', parts: { save: 'Cartridge save', rtc: 'Real-time clock' },
   formats: [
-    {
+    withClock({
       ...raw({ name: 'Raw cartridge save', ext: ['srm', 'sav'], usedBy: 'RetroArch, VBA-M, No$GBA (raw), Delta, EverDrive GBA, EZ-Flash, cartridge dumpers', sizes: GBA_SIZES, part: 'save', ra: true }),
       read(b) {
         const size = GBA_SIZES.filter((s) => s <= b.length).pop();
         if (!size) bad(`${fmtSize(b.length)} is too small for a Game Boy Advance save.`);
         const extra = b.slice(size); const parts = { save: b.slice(0, size) };
-        if (extra.length === 16) parts.rtc = extra;
-        return { parts, notes: extra.length && extra.length !== 16 ? [`Ignored ${fmtSize(extra.length)} after the save data.`] : [] };
+        const date = clk.misterDateRead(extra); if (extra.length === 16) parts.rtc = extra; else if (date) parts.rtc = clk.gbaFromDate(date);
+        return { parts, notes: extra.length && !parts.rtc ? [`Ignored ${fmtSize(extra.length)} after the save data.`] : [] };
       },
-    },
+    }, (b) => clk.isMesenGba(b) || clk.isGbaClock(b), (b) => (clk.isMesenGba(b) ? clk.mesenGbaRead(b).rtc : b.length === 16 ? b : bad('This clock file is not from Mesen or mGBA.'))),
+    clockFile('rtcmesen', 'Mesen clock file', ['rtc'], 'Mesen', clk.isMesenGba, clk.mesenGbaRead, clk.mesenGbaWrite),
     {
       id: 'mgba', name: 'mGBA save + clock', ext: ['sav'], usedBy: 'mGBA (games with a clock)', kind: 'Emulator', carries: ['save', 'rtc'], needs: ['save', 'rtc'],
       detect: (b) => (GBA_SIZES.includes(b.length - 16) ? 65 : 0), read: (b) => ({ parts: { save: b.slice(0, -16), rtc: b.slice(-16) } }), write: (p) => one(concat(p.save, p.rtc)),
@@ -161,7 +191,11 @@ const gba = {
         return { parts: { save: isBlank(eep.slice(512)) ? eep.slice(0, 512) : eep }, notes: ['Size was worked out from where the data ends. Change File size if the game does not see the save.'] };
       },
     },
-    { ...padded('mister', 'MiSTer', 'MiSTer GBA core', 8 * K, 0, 'save'), detect: () => 0, read: (b) => { const size = GBA_SIZES.filter((s) => s <= b.length).pop() || bad('This file is too small.'); return { parts: { save: b.slice(0, size) }, notes: b.length > size ? ['MiSTer’s clock data at the end was left out.'] : [] }; } },
+    {
+      id: 'mister', name: 'MiSTer', ext: ['sav'], usedBy: 'MiSTer GBA core', kind: 'FPGA', carries: ['save', 'rtc'], detect: (b) => (GBA_SIZES.includes(b.length - 512) && clk.isMisterDate(b.slice(-512)) ? 92 : 0),
+      read(b) { const size = GBA_SIZES.filter((s) => s <= b.length).pop() || bad('This file is too small.'); const date = clk.misterDateRead(b.slice(size)); return { parts: { save: b.slice(0, size), ...(date && { rtc: clk.gbaFromDate(date) }) }, notes: b.length > size && !date ? ['Data after the save was not a MiSTer clock and was left out.'] : [] }; },
+      write(p) { const save = p.save.length < 8 * K ? resize(p.save, 8 * K, 0) : p.save; return p.rtc && clk.isGbaClock(p.rtc) ? one(concat(save, clk.misterDateWrite(clk.gbaToDate(p.rtc)))) : one(save, p.rtc ? ['This save’s clock has no usable date, so it was left out.'] : []); },
+    },
     {
       id: 'sps', name: 'GameShark / SharkPort', ext: ['sps', 'xps'], usedBy: 'GameShark, Action Replay', kind: 'Cheat device', carries: ['save'],
       detect: (b) => (hasAt(b, 4, 'SharkPortSave') && u32(b, 17, true) === 0xf0000 ? 95 : 0),
@@ -212,7 +246,7 @@ function n64File(part, ext, order) {
   const turn = (b) => (cart ? b : swapBytes(b, 4));
   return {
     id: `${part}-${order}`, name: `${label}, ${cart ? 'cartridge' : 'emulator'} byte order`, ext: [ext], kind: cart ? 'Cartridge dump / flash cart' : 'Emulator / FPGA', carries: [part], order,
-    usedBy: cart ? 'Cartridge dumpers, EverDrive 64, SummerCart64' : 'Project64, Mupen64Plus, OpenEmu, M64Plus FZ, Delta, MiSTer',
+    usedBy: cart ? 'Cartridge dumpers, EverDrive 64, SummerCart64, ares (.ram / .flash), Gopher64' : 'Project64, Mupen64Plus, OpenEmu, M64Plus FZ, Delta, MiSTer',
     detect(b) { if (!N64[part].includes(b.length)) return 0; const found = n64Order(b); return found === order ? 95 : found ? 4 : cart ? 10 : 11; },
     read(b) {
       if (!N64[part].includes(b.length)) bad(`An N64 ${label} save is ${N64[part].map(fmtSize).join(' or ')}, but this file is ${fmtSize(b.length)}.`);
@@ -265,12 +299,12 @@ const n64 = {
       },
     },
     {
-      id: 'eep', name: 'EEPROM', ext: ['eep', 'sav'], usedBy: 'All emulators, MiSTer, EverDrive 64, cartridge dumpers', kind: 'Emulator / cartridge dump', carries: ['eeprom'],
+      id: 'eep', name: 'EEPROM', ext: ['eep', 'sav', 'eeprom'], usedBy: 'All emulators (ares calls it .eeprom), MiSTer, EverDrive 64, cartridge dumpers', kind: 'Emulator / cartridge dump', carries: ['eeprom'],
       detect: (b) => (N64.eeprom.includes(b.length) ? 10 : 0),
       read: (b) => (N64.eeprom.includes(b.length) ? { parts: { eeprom: b } } : bad(`An N64 EEPROM save is 512 bytes or 2 KB, but this file is ${fmtSize(b.length)}.`)),
       options: (p) => [sizeChoice(N64.eeprom, p.eeprom.length)], write: (p, o) => one(resize(p.eeprom, Number(o.size ?? p.eeprom.length), 0xff)),
     },
-    n64File('sram', 'sra', 'emu'), { ...n64File('sram', 'sra', 'cart'), ext: ['sra', '768'] }, n64File('flash', 'fla', 'emu'), n64File('flash', 'fla', 'cart'),
+    n64File('sram', 'sra', 'emu'), { ...n64File('sram', 'sra', 'cart'), ext: ['sra', '768', 'ram'] }, n64File('flash', 'fla', 'emu'), { ...n64File('flash', 'fla', 'cart'), ext: ['fla', 'flash'] },
     pakFile('mpk', 'Controller Pak', ['mpk', 'pak'], 'Project64, EverDrive 64, SummerCart64, Controller Pak dumpers', 'Emulator / pak dump'),
     {
       id: 'mpk4', name: 'Four Controller Paks in one file', ext: ['mpk'], usedBy: 'Mupen64Plus (standalone)', kind: 'Emulator', carries: PAKS,
@@ -520,6 +554,7 @@ const md = {
     },
     { id: 'mister', name: 'MiSTer', ext: ['sav'], usedBy: 'MiSTer Genesis and S32X cores', kind: 'FPGA', carries: ['sram', 'direct'], detect: (b) => (b.length === 64 * K && !isExpanded(b) ? 9 : 0), read: (b) => ({ parts: mdCompact(b), notes: [MD_GUESS] }), write: (p) => one(resize(mdWrite(p), 64 * K, 0xff)) },
     { id: 'megasd', name: 'Mega SD', ext: ['srm'], usedBy: 'Terraonion Mega SD (current firmware)', kind: 'Flash cart', carries: ['sram', 'direct'], detect: (b) => (BUP2(b) && b.length === 32772 ? 85 : 0), read: (b) => (BUP2(b) ? { parts: mdCompact(b.slice(4)), notes: [MD_GUESS] } : bad('This is not a current Mega SD save. Older ones use the raw 16-bit layout.')), write: (p) => one(concat(ascii('BUP2'), resize(mdWrite(p), 32 * K, 0xff))) },
+    { id: 'compact', name: 'Raw save, 8-bit layout', ext: ['sram', 'ram', 'eeprom', 'srm', 'sav'], usedBy: 'BlastEm (save.sram), ares (.ram)', kind: 'Emulator', carries: ['sram', 'direct'], detect: (b) => (range(128, 64 * K).includes(b.length) && !isExpanded(b) ? 5 : 0), read: (b) => ({ parts: mdCompact(b), notes: [MD_GUESS] }), options: (p) => [sizeChoice(range(p.direct ? 128 : 8 * K, 64 * K), mdWrite(p).length)], write: (p, o) => one(resize(mdWrite(p), Number(o.size ?? mdWrite(p).length), 0xff)) },
     { id: 'nso', name: 'Nintendo Switch Online', ext: ['sram'], usedBy: 'Switch Online Genesis app', kind: 'Official service', carries: ['sram', 'direct'], detect: () => 0, read: (b) => ({ parts: mdCompact(b), notes: [MD_GUESS] }), write: (p) => one(mdWrite(p)) },
     wiiFormat('M', ['sram', 'direct'], (d, w) => { const b = wii.wiiSega(d); return /^MAV/.test(w.game) ? { direct: tidy(b, 128) } : { sram: b }; }),
   ],
@@ -625,10 +660,15 @@ const pce = {
 };
 const WS_SIZES = [128, 1 * K, 2 * K, 8 * K, 32 * K, 128 * K, 256 * K, 512 * K];
 const ws = {
-  id: 'ws', name: 'WonderSwan / Color', parts: { sram: 'Cartridge save' },
+  id: 'ws', name: 'WonderSwan / Color', parts: { sram: 'Cartridge save', rtc: 'Real-time clock' },
   formats: [
-    raw({ name: 'Raw save', ext: ['srm', 'sav', 'save', 'eep'], usedBy: 'RetroArch Beetle WonderSwan, Mednafen, ares, cartridge dumpers', sizes: WS_SIZES, ra: true }),
-    { id: 'mister', name: 'MiSTer', ext: ['sav'], usedBy: 'MiSTer WonderSwan core', kind: 'FPGA', carries: ['sram'], detect: (b) => (WS_SIZES.includes(b.length - 512) ? 40 : 0), read: (b) => (WS_SIZES.includes(b.length - 512) ? { parts: { sram: b.slice(0, -512) }, notes: ['The clock data MiSTer adds at the end was left out.'] } : bad('This is not a MiSTer WonderSwan save.')), write: (p) => one(concat(p.sram, filled(512))) },
+    withClock(raw({ name: 'Raw save', ext: ['srm', 'sav', 'save', 'eep', 'ram', 'eeprom'], usedBy: 'RetroArch Beetle WonderSwan, Mednafen, ares (.ram / .eeprom), cartridge dumpers', sizes: WS_SIZES, ra: true }), clk.isWsRtc, (b) => (clk.isWsRtc(b) ? b : bad('This clock file is not from ares.'))),
+    clockFile('rtcares', 'ares clock file', ['rtc'], 'ares', clk.isWsRtc, (b) => b, (r) => r),
+    {
+      id: 'mister', name: 'MiSTer', ext: ['sav'], usedBy: 'MiSTer WonderSwan core', kind: 'FPGA', carries: ['sram', 'rtc'], detect: (b) => (!WS_SIZES.includes(b.length - 512) ? 0 : clk.isMisterDate(b.slice(-512)) ? 92 : isBlank(b.slice(-512)) ? 40 : 0),
+      read(b) { if (!WS_SIZES.includes(b.length - 512)) bad('This is not a MiSTer WonderSwan save.'); const date = clk.misterDateRead(b.slice(-512)); return { parts: { sram: b.slice(0, -512), ...(date && { rtc: clk.wsFromDate(date) }) } }; },
+      write: (p) => (p.rtc && clk.isWsRtc(p.rtc) ? one(concat(p.sram, clk.misterDateWrite(clk.wsToDate(p.rtc)))) : one(concat(p.sram, filled(512)), p.rtc ? ['This save’s clock has no usable date, so it was left out.'] : [])),
+    },
   ],
 };
 const vb = { id: 'vb', name: 'Virtual Boy', parts: { sram: 'Battery save' }, formats: [raw({ name: 'Raw battery save', ext: ['srm', 'sav'], usedBy: 'RetroArch Beetle VB, Mednafen, flash carts', sizes: [8 * K, 16 * K, 64 * K], ra: true })] };

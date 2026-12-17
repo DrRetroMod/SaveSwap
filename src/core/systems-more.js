@@ -4,6 +4,8 @@ import { K, bad, choice, fileChoice, one, range, raw, textChoice } from './kit.j
 import { zipStore } from './codecs.js';
 import * as psp from './psp.js';
 import { isWii, wiiRead } from './wii.js';
+import * as patch from './patches.js';
+import * as np from './ngp.js';
 
 /** A save with one known size (or several) and no wrapper. */
 const plain = (id, name, ext, usedBy, part, sizes, detect, kind = 'Emulator / cartridge dump') => ({
@@ -50,9 +52,19 @@ const wii = simple('wii', 'Wii', { files: 'Save files' }, [
 
 // ---------- Famicom Disk System ----------
 const SIDE = 65500; const isFds = (b) => b[0] === 1 && hasAt(b, 1, '*NINTENDO-HVC*');
+const DISK_HINT = 'The unchanged .fds file the emulator used. The patch only holds what the game wrote.';
+const bare = (b) => (hasAt(b, 0, 'FDS\x1a') ? b.slice(16) : b); const diskOf = (b) => (b && isFds(bare(b)) ? b : bad(b ? 'The original disk is not a Famicom disk image.' : 'Add the game’s original .fds disk image first. This kind of save only holds what changed on it.'));
+const fdsPatch = (id, name, ext, usedBy, is, apply, make) => ({
+  id, name, ext, usedBy, kind: 'Emulator', carries: ['disk'], inputs: [{ id: 'disk', label: 'Original disk image (.fds)', hint: DISK_HINT, match: /\.fds$/i, need: true }], detect: (b) => (is(b) ? 60 : 0),
+  read(b, ctx = {}) { if (!is(b)) bad(`This is not a ${name}.`); const d = bare(apply(b, diskOf(ctx.disk))); return isFds(d) ? { parts: { disk: d } } : bad('This patch does not give a working disk. It may belong to another game.'); },
+  options: () => [fileChoice('disk', 'Original disk image (.fds)', DISK_HINT)],
+  write(p, o) { const base = diskOf(o.disk); const head = base.length - bare(base).length; if (base.length - head !== p.disk.length) bad('The original disk image has a different size than this one, so it is not the same disk.'); return one(make(base, concat(base.slice(0, head), p.disk)), ['This works only with the exact disk image you chose.']); },
+});
 const fds = simple('fds', 'Famicom Disk System', { disk: 'Disk with its save' }, [
   { id: 'raw', name: 'Disk image, no header', ext: ['fds', 'srm'], usedBy: 'Many emulators, FDSStick, disk dumpers', kind: 'Emulator / disk dump', carries: ['disk'], detect: (b) => (isFds(b) ? 95 : 0), read: (b) => (isFds(b) ? { parts: { disk: b } } : bad('This is not a Famicom disk image.')), write: (p) => one(p.disk) },
   { id: 'header', name: 'Disk image with fwNES header', ext: ['fds'], usedBy: 'Nestopia, FCEUX, Mesen', kind: 'Emulator', carries: ['disk'], detect: (b) => (hasAt(b, 0, 'FDS\x1a') ? 97 : 0), read: (b) => (hasAt(b, 0, 'FDS\x1a') && isFds(b.slice(16)) ? { parts: { disk: b.slice(16) } } : bad('This disk image has no fwNES header.')), write(p) { const h = filled(16); h.set(ascii('FDS\x1a')); h[4] = Math.ceil(p.disk.length / SIDE); return one(concat(h, p.disk)); } },
+  fdsPatch('ips', 'Disk changes, as an IPS patch', ['ips', 'sav'], 'Mesen (.ips), RetroArch Nestopia set to IPS', patch.isIps, patch.ipsApply, patch.ipsMake),
+  fdsPatch('ups', 'Disk changes, as a UPS patch', ['ups', 'sav'], 'RetroArch Nestopia set to UPS, Nestopia', patch.isUps, patch.upsApply, patch.upsMake),
 ]);
 
 // ---------- NEC PC-FX ----------
@@ -73,9 +85,15 @@ const jag = simple('jag', 'Atari Jaguar / Jaguar CD', { eeprom: 'Cartridge EEPRO
 ]);
 
 // ---------- Neo Geo Pocket: a list of changed flash blocks ----------
-const isNgp = (b) => b.length > 16 && u16(b, 0, true) === 0x53 && u16(b, 2, true) > 0 && u16(b, 2, true) <= 256 && u32(b, 4, true) === b.length;
+const ROM_HINT = 'The game’s ROM. The save is the whole flash chip, so the ROM shows which parts the game changed.';
 const ngp = simple('ngp', 'Neo Geo Pocket / Color', { flash: 'Flash save' }, [
-  { id: 'flash', name: 'Flash save', ext: ['flash', 'ngf', 'srm', 'sav'], usedBy: 'Mednafen (.flash), RetroArch Beetle NeoPop and RACE (.flash / .ngf), NeoPop', kind: 'Emulator', carries: ['flash'], detect: (b) => (isNgp(b) ? 96 : 0), read: (b) => (isNgp(b) ? { parts: { flash: b } } : bad('This is not a Neo Geo Pocket flash save.')), write: (p) => one(p.flash) },
+  { id: 'flash', name: 'Changed flash blocks', ext: ['flash', 'srm', 'sav'], usedBy: 'Mednafen (.flash), RetroArch Beetle NeoPop, NeoPop', kind: 'Emulator', carries: ['flash'], detect: (b) => (np.isNgp(b) ? 96 : 0), read: (b) => (np.isNgp(b) ? { parts: { flash: b } } : bad('This is not a Neo Geo Pocket flash save.')), write: (p) => one(np.forMednafen(p.flash)) },
+  { id: 'race', name: 'Changed flash blocks for RACE', ext: ['ngf'], usedBy: 'RACE, RetroArch RACE', kind: 'Emulator', carries: ['flash'], detect: (b) => (np.isNgp(b) ? 95 : 0), read: (b) => (np.isNgp(b) ? { parts: { flash: b } } : bad('This is not a Neo Geo Pocket flash save.')), write: (p) => one(np.forRace(p.flash)) },
+  {
+    id: 'chip', name: 'Whole flash chip', ext: ['sav'], usedBy: 'ares', kind: 'Emulator', carries: ['flash'], inputs: [{ id: 'rom', label: 'Game ROM (.ngp / .ngc)', hint: ROM_HINT, match: /\.(ngp|ngc)$/i, need: true }], detect: (b) => (np.isNgpChip(b) ? 94 : 0),
+    read: (b, ctx = {}) => (np.isNgpChip(b) ? { parts: { flash: np.ngpFromChip(b, ctx.rom || bad('Add the game’s ROM first. This save is a copy of the whole cartridge.')) } } : bad('This is not a Neo Geo Pocket cartridge copy.')),
+    options: () => [fileChoice('rom', 'Game ROM', ROM_HINT)], write: (p, o) => one(np.ngpToChip(p.flash, o.rom || bad('Add the game’s ROM file first. This format is a copy of the whole cartridge.'))),
+  },
 ]);
 
 // ---------- MSX Panasonic Amusement Cartridge ----------

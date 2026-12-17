@@ -15,6 +15,10 @@ import { INFO } from '../src/core/folders.js';
 import { guarded, pfdOpen, pfdSeal } from '../src/core/ps3.js';
 import { isDisk, stfsRead, xboxSaves } from '../src/core/xbox.js';
 import { SYSTEMS, cardViews, getSystem } from '../src/core/systems.js';
+import * as clk from '../src/core/clocks.js';
+import { gbClock, gbRegs } from '../src/core/clocks.js';
+import { ngpBlocks, ngpPack } from '../src/core/ngp.js';
+import { ipsApply, ipsMake, upsApply, upsMake } from '../src/core/patches.js';
 
 // Repeatable noise that never looks blank or doubled.
 const noise = (n, seed = 1) => { let s = seed; return Uint8Array.from({ length: n }, () => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 16) & 0xff; }); };
@@ -38,7 +42,7 @@ const pce = put(filled(2048), 0, 'HUBM'); pce.set([0, 0x88, 0x10, 0x80], 4); pce
 const sram = put(noise(32768, 5), 0x20, 'F-ZERO X');
 
 // A made-up GBA/GB/NES ROM and PSP folder, for formats that take details from them.
-const rom = noise(65536, 99);
+const rom = put(noise(65536, 99), 0, 'COPYRIGHT BY SNK CORPORATION');
 const key = noise(16, 98);
 const ps2One = () => { const e = filled(512); put16(e, 0, 0x8427, true); put(e, 0x40, 'BESLES-12345TEST'); const f = filled(512); put16(f, 0, 0x8497, true); put32(f, 4, 3000, true); put(f, 0x40, 'data.bin'); const g = f.slice(); g.fill(0, 0x40); put(g, 0x40, 'icon.sys'); put32(g, 4, 964, true); return ps2Entry(e, [{ entry: g, data: put(put(filled(964), 0, 'PS2D'), 0xc0, 'Test') }, { entry: f, data: noise(3000, 12) }]); };
 const sfo = (() => {
@@ -47,23 +51,29 @@ const sfo = (() => {
   let k = 0; let v = 0; keys.forEach((n, i) => { const o = 20 + i * 16; put16(head, o, k, true); put16(head, o + 2, i === 2 ? 0x204 : 4, true); put32(head, o + 4, sizes[i], true); put32(head, o + 8, sizes[i], true); put32(head, o + 12, v, true); k += n.length + 1; v += sizes[i]; });
   const body = filled(v); put(body, 0, 'DATA.BIN'); body[3168] = 0x41; put(body, 3168 + 128, 'Test game'); return concat(head, names, body);
 })();
-const OPTS = { rom, key, sfo };
+// The unchanged disk that a Famicom Disk System patch starts from, with its fwNES header.
+const fdsDisk = put(noise(131000), 0, '\x01*NINTENDO-HVC*'); const disk = concat(put(filled(16), 0, 'FDS\x1a\x02'), noise(131000, 77)); disk.set(fdsDisk.slice(0, 100), 16);
+const OPTS = { rom, key, sfo, disk };
+// Clocks with a real date, since some formats cannot hold one without it. 1750000000 is 15 June 2025.
+const WHEN = 1750000000; const gbTime = gbClock({ sec: 12, min: 34, hour: 5, day: 300, halt: false, carry: true, time: WHEN });
+const gbaTime = put(filled(16), 0, [0x25, 0x06, 0x15, 0, 0x15, 0x06, 0x40, 0x40]); put32(gbaTime, 8, WHEN, true); const wsTime = put(filled(18), 0, gbaTime); const snesTime = put(filled(20), 0, [0, 4, 6, 0, 5, 1, 5, 1, 6, 5, 2, 0, 0]); put32(snesTime, 16, WHEN, true);
+const ngpSave = (blocks) => ngpPack(blocks.map(([at, n]) => ({ at, data: noise(n, at & 0xffff) })));
 
 const SAMPLES = {
-  fds: [{ disk: put(noise(131000), 0, '\x01*NINTENDO-HVC*') }], pm: [{ eeprom: noise(8192) }], wii: [{ files: zipStore([{ name: 'a', data: noise(50) }]) }],
+  fds: [{ disk: fdsDisk }], pm: [{ eeprom: noise(8192) }], wii: [{ files: zipStore([{ name: 'a', data: noise(50) }]) }],
   psp: [{ data: put(filled(40000), 100, 'plain text in here') , sfo }], pcfx: [{ internal: put(noise(32768), 0, '$\x8a\xdfPCFXSram') }], pcw: [{ sram: noise(32768) }],
-  jag: [{ eeprom: noise(128) }, { mt: noise(131072) }, { eeprom: noise(128), cd: noise(128) }], ngp: [{ flash: (() => { const b = noise(5000); put16(b, 0, 0x53, true); put16(b, 2, 1, true); put32(b, 4, 5000, true); return b; })() }],
+  jag: [{ eeprom: noise(128) }, { mt: noise(131072) }, { eeprom: noise(128), cd: noise(128) }], ngp: [{ flash: ngpSave([[0x27a000, 8192]]) }],
   msx: [{ sram: noise(8190) }], lynx: [{ eeprom: noise(128) }], a26: [{ eeprom: noise(32768) }], a78: [{ hsc: noise(2048) }, { eeprom: noise(32768) }], '3do': [{ nvram: put(noise(32768), 0, '\x01ZZZZZ') }],
   neogeo: [{ nvram: noise(65536) }, { sram: noise(65536) }, { card: noise(2048) }, { cd: noise(8192) }], loopy: [{ sram: noise(32768) }], acan: [{ sram: noise(32768) }], leap: [{ eeprom: noise(256) }, { flash: noise(524288) }],
-  nes: [{ sram: noise(8192) }], snes: [{ sram: noise(2048) }, { sram: noise(32768) }],
+  nes: [{ sram: noise(8192) }, { eeprom: noise(128) }], snes: [{ sram: noise(2048) }, { sram: noise(32768) }, { sram: noise(8192), rtc: snesTime }],
   n64: [{ eeprom: noise(512) }, { eeprom: noise(2048) }, { sram }, { flash: noise(131072) }, { pak1: pakBuild([pakSave('NTST', 3, 6)]) }],
-  gb: [{ sram: noise(32768) }, { sram: noise(32768), rtc: noise(48) }], gba: [{ save: noise(512) }, { save: noise(8192) }, { save: noise(32768) }, { save: noise(131072) }, { save: noise(131072), rtc: noise(16) }],
+  gb: [{ sram: noise(32768) }, { sram: noise(32768), rtc: gbTime }, { sram: noise(32768), tail: noise(136) }], gba: [{ save: noise(512) }, { save: noise(8192) }, { save: noise(32768) }, { save: noise(131072) }, { save: noise(131072), rtc: gbaTime }],
   vb: [{ sram: noise(8192) }], nds: [{ save: noise(8192) }, { save: noise(524288) }],
   gc: [{ card: gcBuild([gcSave('a', 2, 7)]) }], sms: [{ sram: noise(8192) }], md: [{ sram: noise(8192) }],
   scd: [{ internal: scd }, { internal: scd, cart: put(scdBlank(131072), 64, noise(5000)) }],
   saturn: [{ internal: sat }, { internal: sat, cart: saturnBuild([satSave('CART_01', 40000, 8)], null, SAT_CART) }],
   dc: [{ card: vmuBuild([vmuSave('SAVE____001', 4, 9)]) }], ps1: [{ card: ps1Build([ps1Save('BESLES-00001TEST', 2, 10)]) }], ps2: [{ card: ps2Build([ps2One()]) }],
-  pce: [{ sram: pce }], ws: [{ sram: noise(8192) }],
+  pce: [{ sram: pce }], ws: [{ sram: noise(8192) }, { sram: noise(32768), rtc: wsTime }],
 };
 
 for (const sys of SYSTEMS.filter((x) => !x.folder)) {
@@ -77,10 +87,10 @@ for (const sys of SYSTEMS.filter((x) => !x.folder)) {
         if (f.writeOnly) continue;
         const { bytes } = await unwrap(files[0].bytes);
         if (sys.id !== 'psp') assert.ok(sys.formats.some((x) => !x.writeOnly && x.detect(bytes) > 0), `${sys.id}/${f.id} is recognized`);
-        const back = (await read(bytes, sys.id, f.id, { name: files[0].name, key, sfo: files[1]?.bytes })).parts;
+        const back = (await read(bytes, sys.id, f.id, { name: files[0].name, key, sfo: files[1]?.bytes, disk, rom })).parts;
         const views = cardViews(sys, parts);
         for (const k of Object.keys(back)) {
-          if (!parts[k] || k === 'sfo') continue; // PARAM.SFO gets new checksums
+          if (!parts[k] || k === 'sfo' || f.id === 'rtcgambatte' || f.id === 'chip') continue; // PARAM.SFO gets new checksums; the other two keep the meaning, not the bytes (see their own tests)
           if (views.length && (f.options || f.single || f.id === 'saroomems')) {
             const of = (p) => cardViews(sys, p).flatMap((v) => v.list(p[v.part])).map((e) => hex(e.data));
             for (const d of of(back)) assert.ok(of(parts).includes(d), `${sys.id}/${f.id} save data`);
@@ -294,4 +304,49 @@ test('Xbox disk images: only the saves are read, from raw and QCOW2', async () =
     const r = await read(zipStore(files), 'xbox', 'udata'); assert.match(r.notes[0], /Halo \(4d530004\)/);
   }
   assert.ok(isDisk(q, file.length) && isDisk(await raw(0, 2048), size) && !isDisk(noise(2048), size));
+});
+
+// ---------- clocks, patches and flash saves ----------
+const parts1 = async (bytes, system, format, ctx) => (await read(bytes, system, format, ctx)).parts; const out1 = async (sys, f, p, o = OPTS) => (await write(sys, f, p, o, 'x')).files[0].bytes;
+const elapsed = (r, at) => { const c = gbRegs(r); return c.day * 86400 + c.hour * 3600 + c.min * 60 + c.sec + (at - c.time); };
+
+test('Game Boy clocks: exact bytes of every layout', async () => {
+  const p = { rtc: gbTime }; const regs = '0c00000022000000050000002c00000081000000'; assert.equal(hex(gbTime), `${regs}${regs}80e14e6800000000`);
+  assert.equal(hex(await out1('gb', 'rtcmesen', p)), '0c22052c81000001977420dc00', 'Mesen: big-endian milliseconds'); assert.equal(hex(await out1('gb', 'rtcares', p)), '0c22052c8180e14e6800000000', 'ares: little-endian seconds');
+  const base = WHEN - (300 * 86400 + 5 * 3600 + 34 * 60 + 12); const g = await out1('gb', 'rtcgambatte', p); assert.equal(Number(new DataView(g.buffer, g.byteOffset).getBigUint64(0, true)), base, 'Gambatte: the moment the clock read zero');
+  assert.equal(elapsed((await parts1(g, 'gb', 'rtcgambatte')).rtc, WHEN + 500), elapsed(gbTime, WHEN + 500), 'Gambatte shows the same time later on');
+  const m = await out1('gb', 'mister', { sram: noise(8192), rtc: gbTime }); assert.equal(m.length, 8704); const bits = new DataView(m.buffer, m.byteOffset + 8192).getUint32(4, true); assert.equal(bits, 12 | (34 << 6) | (5 << 12) | (300 << 17) | (1 << 27)); assert.ok(m.slice(8202).every((v) => v === 255) && m[8200] === 0);
+  for (const f of ['rtcfile', 'rtcgambatte', 'rtcmesen', 'rtcares']) assert.equal(detect(await out1('gb', f, p), 'game.rtc').candidates[0].format, f, `${f} is told apart`);
+  assert.equal(detect(m, 'game.sav').candidates[0].format, 'mister');
+});
+test('Game Boy clocks: what a format cannot hold is reported', async () => {
+  const halted = gbClock({ ...gbRegs(gbTime), halt: true }); halted[20] = 3; const r = await write('gb', 'rtcgambatte', { rtc: halted }, {}, 'x'); assert.match(r.notes.join(' '), /stopped/); assert.match(r.notes.join(' '), /overflow/); assert.match(r.notes.join(' '), /latched/);
+  assert.ok(!(await write('gb', 'rtcmesen', { rtc: gbTime }, {}, 'x')).notes.length); await assert.rejects(write('gb', 'rtcgambatte', { rtc: filled(48) }, {}, 'x'), /no usable date/);
+  const tail = await read(concat(noise(32768), noise(17, 3)), 'gb', 'raw'); assert.ok(same(tail.parts.tail, noise(17, 3))); assert.match(tail.notes[0], /HuC-3 clock \(SameBoy\)/); assert.match((await write('gb', 'raw', tail.parts, {}, 'x')).notes[0], /Not included.*Other clock data/);
+  assert.equal(elapsed((await parts1(concat(noise(8192), gbTime.slice(0, 44)), 'gb', 'raw')).rtc, WHEN), elapsed(gbTime, WHEN), '44 bytes hold the same time');
+});
+test('a separate clock file joins its save', async () => {
+  const save = noise(32768); const p = await parts1(save, 'gb', 'raw', { rtc: await out1('gb', 'rtcares', { rtc: gbTime }) }); assert.ok(same(p.rtc, gbTime)); assert.ok(same(await out1('gb', 'rtc48', p), concat(save, gbTime)));
+  await assert.rejects(read(save, 'gb', 'raw', { rtc: noise(9) }), /clock file/); assert.ok(same((await parts1(save, 'gba', 'raw', { rtc: await out1('gba', 'rtcmesen', { rtc: gbaTime }) })).rtc, gbaTime));
+});
+test('GBA, WonderSwan and Super Famicom clocks', async () => {
+  const m = await out1('gba', 'mister', { save: noise(131072), rtc: gbaTime }); const s = m.slice(131072); assert.equal(s.length, 512); assert.equal(hex(s.slice(0, 2)), '5452'); assert.ok(clk.isMisterDate(s)); assert.ok(same(s.slice(0, 16), s.slice(496)));
+  const word = (o) => s[o] | (s[o + 1] << 8); assert.equal(word(2) & 127, 0x40, 'seconds sit in the low 7 bits'); assert.equal((word(2) >> 7) & 127, 0x06);
+  assert.ok(same((await parts1(m, 'gba', 'mister')).rtc, gbaTime)); assert.equal(detect(m, 'a.sav').candidates[0].system, 'gba'); assert.equal((await out1('gba', 'mister', { save: noise(512), rtc: filled(16) })).length, 8192, 'a clock without a date is left out');
+  assert.ok(same((await parts1(await out1('ws', 'mister', { sram: noise(8192), rtc: wsTime }), 'ws', 'mister')).rtc, wsTime));
+  assert.equal(hex(await out1('snes', 'rtcbsnes', { rtc: snesTime })), '400615155602000080e14e6800000000');
+});
+test('disk patches: IPS and UPS', () => {
+  const a = noise(70000, 1); const b = a.slice(); b.set(noise(300, 9), 10); b[0] ^= 1; b[69999] ^= 5; b.fill(7, 1000, 69000); assert.ok(same(ipsApply(ipsMake(a, b), a), b)); assert.ok(same(upsApply(upsMake(a, b), a), b)); assert.equal(ipsMake(a, a).length, 8);
+  const big = filled(0x460000); const edge = big.slice(); edge[0x454f46] = 1; edge[0x454f47] = 2; assert.ok(same(ipsApply(ipsMake(big, edge), big), edge), 'the offset that spells EOF');
+  assert.ok(same(ipsApply(concat(ascii('PATCH'), Uint8Array.of(0, 0, 2, 0, 0, 0, 3, 9), ascii('EOF')), filled(6)), Uint8Array.of(0, 0, 9, 9, 9, 0)), 'run records'); assert.throws(() => ipsApply(ipsMake(a, b).slice(0, -20), a), /cut short/);
+  const u = upsMake(a, b); u[40] ^= 1; assert.throws(() => upsApply(u, a), /checksum/); assert.throws(() => upsApply(upsMake(a, b), b.slice(1)), /different disk/);
+});
+test('Famicom disk patches need the right disk', async () => { await assert.rejects(write('fds', 'ips', { disk: fdsDisk }, {}, 'x'), /original .fds/); await assert.rejects(write('fds', 'ips', { disk: fdsDisk.slice(0, 65500) }, { disk }, 'x'), /different size/); });
+test('Neo Geo Pocket: block lists fit each emulator, and a whole chip gives the save back', async () => {
+  const flash = ngpSave([[0x210000, 0x10000]]); const m = ngpBlocks(await out1('ngp', 'flash', { flash })); assert.deepEqual(m.map((x) => [x.at, x.data.length]), [[0x210000, 32768], [0x218000, 32768]]);
+  const r = ngpBlocks(await out1('ngp', 'race', { flash: ngpSave([[0x20f000, 0x2000]]) })); assert.deepEqual(r.map((x) => [x.at, x.data.length]), [[0x20f000, 0x1000], [0x210000, 0x1000]]);
+  const chip = await out1('ngp', 'chip', { flash }); assert.equal(chip.length, 524288); const back = (await parts1(chip, 'ngp', 'chip', { rom })).flash; assert.ok(same(await out1('ngp', 'chip', { flash: back }), chip));
+  await assert.rejects(read(chip, 'ngp', 'chip'), /ROM first/); await assert.rejects(read(chip, 'ngp', 'chip', { rom: noise(65536) }), /does not belong/); const cut = flash.slice(0, 5000); put32(cut, 4, 5000, true); await assert.rejects(write('ngp', 'flash', { flash: cut }, {}, 'x'), /damaged/);
+  const old = noise(1008); put16(old, 0, 0x53, true); put16(old, 2, 1, true); put32(old, 4, 1008, true); put32(old, 8, 0x200000, true); put16(old, 12, 992, true); assert.equal(ngpBlocks(old)[0].data.length, 992, 'Mednafen leaves two bytes after its length unset');
 });
