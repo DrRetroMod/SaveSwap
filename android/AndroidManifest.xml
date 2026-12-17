@@ -9,5 +9,7 @@
       <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="application/*"/></intent-filter>
       <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="content" android:mimeType="application/octet-stream"/></intent-filter>
     </activity>
+    <activity android:name=".Second" android:exported="false" android:taskAffinity="app.saveswap.second" android:excludeFromRecents="true" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"/>
   </application>
 </manifest>

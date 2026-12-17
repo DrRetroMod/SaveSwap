@@ -185,8 +185,8 @@ struct Problem: LocalizedError { let errorDescription: String?; init(_ text: Str
         else { throw Problem("The update does not hold what it should, so nothing was changed.") }
         if let least = info["LSMinimumSystemVersion"] as? String { let v = ProcessInfo.processInfo.operatingSystemVersion; if least.compare("\(v.majorVersion).\(v.minorVersion)", options: .numeric) == .orderedDescending { throw Problem("This update needs macOS \(least) or later.") } }
         if fm.fileExists(atPath: app.path) { _ = try fm.replaceItemAt(app, withItemAt: new) } else { try fm.moveItem(at: new, to: app) }
-        let again = Process(); again.executableURL = URL(fileURLWithPath: "/bin/sh") // waits for this copy to close, then opens the new one
-        again.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open \"$2\"", "sh", String(ProcessInfo.processInfo.processIdentifier), app.path]; try again.run()
+        let again = Process(); again.executableURL = URL(fileURLWithPath: "/bin/sh") // waits for this copy to close, then opens the new one. For a moment macOS may still list the closed copy as running and only try to show that one, so -n asks for a new one
+        again.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; sleep 0.5; /usr/bin/open -n \"$2\" || { sleep 2; /usr/bin/open \"$2\"; }", "sh", String(ProcessInfo.processInfo.processIdentifier), app.path]; try again.run()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NSApp.terminate(nil) }
         return ["done": "Restarting…"]
     }

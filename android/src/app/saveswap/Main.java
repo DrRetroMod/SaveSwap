@@ -3,18 +3,22 @@
 package app.saveswap;
 
 import android.app.Activity;
+import android.app.ActivityOptions;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.database.Cursor;
+import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Message;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import android.provider.OpenableColumns;
 import android.util.Base64;
+import android.view.Display;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
@@ -45,11 +49,20 @@ public class Main extends Activity {
     ValueCallback<Uri[]> chooser;
     int saveId; byte[] saveData;
     final List<String> names = new ArrayList<>(); final List<byte[]> datas = new ArrayList<>();
-    boolean ready; Intent first; Update update; FrameLayout root;
+    boolean ready; Intent first; Update update; FrameLayout root; String mode = "system";
+    static Main now; Second second; Message window; WebChromeClient chrome; // the second screen, and the page's window on its way there
+    final DisplayManager.DisplayListener screens = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) { tell("screensChanged"); }
+        @Override public void onDisplayRemoved(int id) { // Android would move the second window over this one
+            if (second != null && second.at == id) { closeSecond(); tell("secondLost"); } tell("screensChanged");
+        }
+        @Override public void onDisplayChanged(int id) { }
+    };
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        update = new Update(this);
+        update = new Update(this); now = this;
+        getSystemService(DisplayManager.class).registerDisplayListener(screens, null);
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.frame));
         web.getSettings().setJavaScriptEnabled(true);
@@ -57,6 +70,7 @@ public class Main extends Activity {
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setBlockNetworkLoads(true); // the page itself never uses the internet
+        web.getSettings().setSupportMultipleWindows(true); web.getSettings().setJavaScriptCanOpenWindowsAutomatically(true); // only for the second screen
         web.addJavascriptInterface(new Bridge(), "Android");
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -67,7 +81,8 @@ public class Main extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !r.getUrl().toString().equals(PAGE); }
         });
-        web.setWebChromeClient(new WebChromeClient() {
+        chrome = new WebChromeClient() {
+            @Override public boolean onCreateWindow(WebView v, boolean dialog, boolean tapped, Message m) { return v == web && openSecond(m); }
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams p) {
                 if (chooser != null) chooser.onReceiveValue(null);
                 chooser = done;
@@ -81,24 +96,49 @@ public class Main extends Activity {
                     .setNegativeButton("Cancel", (d, w) -> result.cancel()).setOnCancelListener(d -> result.cancel()).show();
                 return true;
             }
-        });
-        root = new FrameLayout(this);
-        root.setBackgroundColor(getColor(R.color.frame));
+        };
+        web.setWebChromeClient(chrome);
+        root = frame(this, web); setContentView(root);
+        if (state == null) first = getIntent();
+        web.loadUrl(PAGE);
+    }
+
+    /** Puts a page in a frame that keeps clear of the system's bars. */
+    @SuppressWarnings("deprecation") static FrameLayout frame(Activity a, WebView web) {
+        FrameLayout root = new FrameLayout(a);
+        root.setBackgroundColor(a.getColor(R.color.frame));
         root.addView(web);
         root.setOnApplyWindowInsetsListener((v, in) -> {
             if (Build.VERSION.SDK_INT < 30) { v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom()); return in.consumeSystemWindowInsets(); }
             android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
             v.setPadding(i.left, i.top, i.right, i.bottom); return WindowInsets.CONSUMED;
         });
-        setContentView(root);
-        if (state == null) first = getIntent();
-        web.loadUrl(PAGE);
+        return root;
     }
 
     boolean start(Intent i, int code) {
         try { startActivityForResult(i, code); return true; } catch (RuntimeException e) { say("This device has no file picker that can do this."); return false; }
     }
-    void restart() { ready = false; web.loadUrl(PAGE); }
+    void restart() { ready = false; closeSecond(); web.loadUrl(PAGE); }
+
+    // The second screen
+    void tell(String event) { if (ready) web.evaluateJavascript("window." + event + "?.()", null); }
+    @SuppressWarnings("deprecation") int screen() { return getWindowManager().getDefaultDisplay().getDisplayId(); }
+    /** The screen this app is not on, or null. Screens made for showing apps come first. */
+    Display other() {
+        DisplayManager m = getSystemService(DisplayManager.class); int own = screen();
+        for (Display[] list : new Display[][] { m.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION), m.getDisplays() })
+            for (Display d : list) if (d.getDisplayId() != own && (d.getFlags() & Display.FLAG_PRIVATE) == 0) return d;
+        return null;
+    }
+    boolean openSecond(Message m) {
+        Display d = other(); if (d == null || second != null) return false; window = m;
+        try {
+            startActivity(new Intent(this, Second.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK), ActivityOptions.makeBasic().setLaunchDisplayId(d.getDisplayId()).toBundle()); return true;
+        } catch (RuntimeException e) { window = null; say("This device does not let apps use its second screen."); return false; }
+    }
+    void closeSecond() { Second s = second; second = null; window = null; if (s != null) s.finish(); }
+
     void say(String text) { new AlertDialog.Builder(this).setMessage(text).setPositiveButton("OK", null).show(); }
 
     /** What the page can call. These run on a background thread. */
@@ -114,7 +154,9 @@ public class Main extends Activity {
         @JavascriptInterface public void copy(String text) {
             runOnUiThread(() -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("SaveSwap", text)));
         }
-        @JavascriptInterface public void theme(String mode) { runOnUiThread(() -> frame(mode)); }
+        @JavascriptInterface public void theme(String to) { runOnUiThread(() -> { mode = to; paint(Main.this, root, web, to); if (second != null) paint(second, second.root, second.web, to); }); }
+        @JavascriptInterface public boolean hasSecond() { return other() != null; }
+        @JavascriptInterface public void closeSecond() { runOnUiThread(Main.this::closeSecond); }
         @JavascriptInterface public void update(int id, String name) {
             new Thread(() -> { String answer = JSONObject.quote(update.run(name)); runOnUiThread(() -> web.evaluateJavascript("androidAnswer(" + id + "," + answer + ")", null)); }).start();
         }
@@ -125,11 +167,11 @@ public class Main extends Activity {
         @JavascriptInterface public void ready(boolean works) { runOnUiThread(() -> { if (!update.shown(works)) { web.loadUrl(PAGE); return; } ready = true; if (first != null) { receive(first); first = null; } }); }
     }
     /** Colors the strips around the page to match the theme chosen in it. */
-    void frame(String mode) {
-        boolean night = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    @SuppressWarnings("deprecation") static void paint(Activity a, FrameLayout root, WebView web, String mode) {
+        boolean night = (a.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         boolean dark = "dark".equals(mode) || (night && !"light".equals(mode)); int c = dark ? 0xFF26252B : 0xFFF4F3F0;
-        root.setBackgroundColor(c); web.setBackgroundColor(c); getWindow().setStatusBarColor(c); getWindow().setNavigationBarColor(dark ? c : 0xFF000000);
-        View v = getWindow().getDecorView(); int on = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR; v.setSystemUiVisibility(dark ? v.getSystemUiVisibility() & ~on : v.getSystemUiVisibility() | on);
+        root.setBackgroundColor(c); web.setBackgroundColor(c); a.getWindow().setStatusBarColor(c); a.getWindow().setNavigationBarColor(dark ? c : 0xFF000000);
+        View v = a.getWindow().getDecorView(); int on = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR; v.setSystemUiVisibility(dark ? v.getSystemUiVisibility() & ~on : v.getSystemUiVisibility() | on);
     }
     void saved(boolean ok) { saveData = null; web.evaluateJavascript("androidSaved(" + saveId + "," + ok + ")", null); }
 
@@ -201,5 +243,5 @@ public class Main extends Activity {
             new AlertDialog.Builder(this).setMessage("You have edits that are not saved. Close anyway?").setPositiveButton("Close", (d, w) -> finish()).setNegativeButton("Cancel", null).show();
         });
     }
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { getSystemService(DisplayManager.class).unregisterDisplayListener(screens); closeSecond(); if (now == this) now = null; web.destroy(); super.onDestroy(); }
 }

@@ -30,7 +30,9 @@ From version 1.4.0 the apps update themselves. Once a day, when the app opens, i
 | Edit | Hex editor with undo, find and go to offset. Tools: find every match (text, hex, numbers), compare two saves, write numbers, patches, checksums, fill, XOR, resize, byte swapping, and checksum repair for PS1 and GameCube cards. |
 | Formats | Every format by console, updates and console keys. |
 
-The menu at the top switches between a light and a dark theme, or follows your system.
+The Theme menu at the top makes the app light or dark. Auto uses the same as your device.
+
+On an Android device with two screens, such as the AYN Thor, tick **Second screen** on the first page. Your save stays on one screen and the formats it can become show on the other. This was tested with a simulated second screen, not on a real device yet.
 
 Some formats need a second file, such as the game's ROM or a game key. Open the files together or add them when the app asks. A zip with saves in it opens directly. 3DS, Wii U, Switch, PS3, PS4, PS Vita and Xbox saves are folders: drop the whole folder, or use Open folder.
 

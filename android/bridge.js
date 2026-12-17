@@ -7,6 +7,7 @@
     save: { postMessage: ({ name, data }) => new Promise((done) => { next += 1; waiting.set(next, done); Android.save(next, name, data); }) },
     update: { postMessage: (name) => new Promise((done) => { next += 1; waiting.set(next, done); Android.update(next, name); }) },
     theme: { postMessage: async (mode) => { Android.theme(mode); return true; } },
+    second: { has: () => Android.hasSecond(), close: () => Android.closeSecond() },
     copy: { postMessage: async (text) => { Android.copy(text); return true; } },
   } };
   // Files that Android hands over: one save, or everything in a folder.

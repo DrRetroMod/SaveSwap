@@ -13,7 +13,8 @@ import { zipStore } from '../core/codecs.js';
 import { isDisk, xboxSaves } from '../core/xbox.js';
 import { KEY_GROUPS, findKeys, has, keyState, lacksText, savedKeys, setKeys } from '../core/keys.js';
 
-const $ = (id) => document.getElementById(id);
+let second = null; // the window on a second screen, only in the Android app
+const $ = (id) => document.getElementById(id) || second?.document.getElementById(id) || null;
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -246,7 +247,7 @@ function contents(sys) {
 }
 // ---------- theme ----------
 // The apps also use it for the window around the page.
-const setTheme = (t) => { const mode = ['light', 'dark'].includes(t) ? t : ''; if (mode) document.documentElement.dataset.theme = mode; else delete document.documentElement.dataset.theme; $('theme').value = mode; window.webkit?.messageHandlers?.theme?.postMessage(mode || 'system'); };
+const setTheme = (t) => { const mode = ['light', 'dark'].includes(t) ? t : ''; for (const d of [document, second?.document]) { if (d && mode) d.documentElement.dataset.theme = mode; else if (d) delete d.documentElement.dataset.theme; } $('theme').value = mode; window.webkit?.messageHandlers?.theme?.postMessage(mode || 'system'); };
 const savedTheme = () => { try { return localStorage.getItem('theme') || ''; } catch { return ''; } };
 
 // ---------- console keys ----------
@@ -261,7 +262,7 @@ async function addKeys(list) {
   toast(`${n} ${n === 1 ? 'key' : 'keys'} added. ${now > had ? 'More formats work now.' : ''}${kept ? '' : ' They could not be stored, so add them again next time.'}`);
   if (S.file && S.error && S.system) await load(); showKeys = true; render();
 }
-const keysButton = () => h('button', { onclick: () => $('keyfile').click() }, 'Add key file…');
+const keysButton = () => h('button', { onclick: (e) => { const input = $('keyfile'); e.currentTarget.ownerDocument.body.append(input); input.click(); } }, 'Add key file…'); // a file picker only opens from the window that was tapped
 function keysBox() {
   const open = showKeys; showKeys = false; const ready = KEY_GROUPS.filter((g) => keyState(g.id) === 'all').length;
   return h('details', { className: 'updates con', id: 'keys', open }, h('summary', {}, h('h3', {}, 'Console keys'), h('span', { className: 'small dim' }, ready ? `${ready} of ${KEY_GROUPS.length} added` : 'optional')), h('div', { className: 'in' },
@@ -297,6 +298,32 @@ function updatesBox() {
     box('check', 'Check once a day when the app opens. This asks GitHub for the version number and sends nothing about your saves.'), U.check && box('auto', 'Install updates by itself and restart, if no save is open'));
 }
 
+// ---------- second screen ----------
+// On a device with two screens, the Android app can show “Convert to” on the other one. Both are drawn by this page.
+const screens = window.webkit?.messageHandlers?.second;
+const wantSecond = (v) => { try { if (v === undefined) return localStorage.getItem('second') === 'on'; localStorage.setItem('second', v ? 'on' : 'off'); } catch { /* not stored */ } return v; };
+function openSecond() {
+  if (second || !screens?.has()) return; const w = window.open('about:blank'); if (!w) { wantSecond(false); return; }
+  const d = w.document; d.documentElement.lang = 'en'; d.title = 'SaveSwap'; d.head.append(h('meta', { name: 'viewport', content: 'width=device-width, initial-scale=1' }), document.querySelector('style').cloneNode(true)); d.body.replaceChildren(h('main', { id: 'other' }));
+  second = w; setTheme($('theme').value);
+}
+function closeSecond() { for (const i of second?.document.querySelectorAll('body>input') || []) document.querySelector('header').append(i); second = null; }
+window.secondLost = () => { closeSecond(); render(); };
+window.secondClosed = () => { closeSecond(); if (screens.has()) wantSecond(false); render(); }; // closed by hand, not unplugged
+window.screensChanged = () => { if (wantSecond()) openSecond(); render(); };
+const onSecond = () => !!(second && S.file && S.parts && !S.batch);
+function secondView() {
+  if (onSecond()) return targetPanel(getSystem(S.system));
+  return h('div', { className: 'drop' }, h('h2', {}, S.batch ? 'Several saves are open' : S.file ? 'Almost there' : 'No save open'), h('p', { style: 'margin:8px auto' }, S.batch ? 'Choose their format on the other screen.' : S.file ? 'Choose the console and format on the other screen.' : 'Open a save on the other screen. The formats it can become show up here.'));
+}
+function screenBox(always) {
+  if (!window.Android || (!always && !screens?.has())) return null;
+  if (!screens) return h('p', { className: 'small dim updates' }, 'To use a second screen, install the newest SaveSwap app file from GitHub once. Updates from inside the app cannot add this.');
+  return h('section', { className: 'updates' }, h('b', {}, 'Second screen'), screens.has()
+    ? h('label', { className: 'small' }, h('input', { type: 'checkbox', id: 'second', checked: !!second, onchange: (e) => { wantSecond(e.target.checked); if (e.target.checked) openSecond(); else { closeSecond(); screens.close(); } render(); } }), ' Show “Convert to” on the other screen')
+    : h('p', { className: 'small dim' }, 'No second screen found.'));
+}
+
 // ---------- Convert ----------
 function convertView() {
   if (S.batch) return batchView();
@@ -308,7 +335,7 @@ function convertView() {
       h('p', { style: 'margin:8px auto 18px' }, 'The app reads what is really inside the file and only offers formats that system uses. Your file stays on this device, and the original is never changed.'),
       h('div', { className: 'bar center' }, h('button', { className: 'primary', onclick: () => $('file').click() }, 'Open save…'), h('button', { onclick: () => $('folder').click() }, 'Open folder…')),
       h('p', { className: 'small dim', style: 'margin:14px auto 0' }, `3DS, Switch, Wii U, PS3, PS4, Vita and Xbox saves are folders. ${touch ? 'Open' : 'Drop'} the whole folder, or a zip of it. ${touch ? 'Open' : 'Drop'} several saves of one console to convert them together.`),
-      updatesBox());
+      screenBox(), updatesBox());
   }
   const sys = S.system && getSystem(S.system);
   const likely = [...new Set(S.found.candidates.map((c) => c.system))];
@@ -327,7 +354,7 @@ function convertView() {
       inputsOf().map((i) => { const x = S.extras.find((e) => e.id === i.id) || S.extras.find((e) => !e.id && i.match.test(e.name)); return fileField(`in-${i.id}`, i.need ? i.label : `${i.label} (optional)`, i.hint, x, (name, bytes) => setExtra(i.id, name, bytes), i.text); }),
       S.notes.map((n) => note(n)), orderPreview(),
       S.dirty && note('Your edits are included in anything you convert now.')));
-  return h('div', { className: 'cols' }, left, S.parts ? targetPanel(sys) : h('section', {}, h('h2', {}, 'Convert to'), h('p', { className: 'dim' }, 'Choices appear once the console and format are set.')));
+  return h('div', { className: 'cols' }, left, onSecond() ? h('section', {}, h('h2', {}, 'Convert to'), h('p', { className: 'dim' }, 'Choose the format on the other screen.')) : S.parts ? targetPanel(sys) : h('section', {}, h('h2', {}, 'Convert to'), h('p', { className: 'dim' }, 'Choices appear once the console and format are set.')));
 }
 function targetPanel(sys) {
   const list = targets(S.system, S.parts);
@@ -528,7 +555,7 @@ function editView() {
 
 // ---------- Format guide ----------
 function guideView() {
-  return h('div', { className: 'wide' }, updatesBox(), keysBox(), h('h2', {}, 'Every format this app knows'),
+  return h('div', { className: 'wide' }, updatesBox(), screenBox(true), keysBox(), h('h2', {}, 'Every format this app knows'),
     h('p', {}, 'Conversions only happen inside one console’s table, between formats that hold the same kind of save.'),
     h('p', {}, 'An extension does not say what is inside. RetroArch names nearly every save .srm, most other emulators use .sav, and both are usually the same raw data. The app checks size and contents instead.'),
     h('p', {}, 'Byte order matters for N64 SRAM and FlashRAM: cartridge dumps and most emulators store each group of 4 bytes in opposite order. EEPROM and Controller Pak saves are never swapped.'),
@@ -537,12 +564,12 @@ function guideView() {
 
 // ---------- frame ----------
 function render(focusId) {
-  const keep = focusId || document.activeElement?.id; const scroll = $('hex')?.scrollTop; const top = $('main').scrollTop;
+  const keep = focusId || second?.document.activeElement?.id || document.activeElement?.id; const other = second && $('other'); const top2 = other?.scrollTop; const scroll = $('hex')?.scrollTop; const top = $('main').scrollTop;
   document.querySelectorAll('[role=tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.view === S.view)));
   const same = $('main').dataset.view === S.view;
   $('main').replaceChildren({ convert: convertView, saves: savesView, edit: editView, guide: guideView }[S.view]());
   $('main').dataset.view = S.view;
-  $('main').scrollTop = same ? top : 0;
+  $('main').scrollTop = same ? top : 0; if (other) { other.replaceChildren(secondView()); other.scrollTop = top2; }
   if (keep && $(keep)) $(keep).focus({ preventScroll: true });
   if ($('hex')) { if (same && scroll) $('hex').scrollTop = scroll; paint(); }
 }
@@ -572,5 +599,6 @@ window.openSave = (name, b64) => guarded(async () => openFiles([await takeFile(n
 window.openSaveFolder = (name, files) => guarded(() => openFolder(name, files.map((f) => ({ name: f.name, bytes: unbase(f.data) }))));
 window.hasUnsavedEdits = () => S.dirty;
 window.checkUpdates = () => { S.view = 'guide'; return checkUpdates(false); };
+if (wantSecond()) openSecond();
 render();
 if (updater) askApp('state').then(({ check, auto }) => { U.check = check !== false; U.auto = auto !== false; render(); return checkUpdates(true); });

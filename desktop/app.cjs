@@ -27,6 +27,8 @@ ipcMain.handle('theme', (e, mode) => { if (!fromPage(e) || !['system', 'light', 
 ipcMain.handle('copy', (e, text) => { if (!fromPage(e) || typeof text !== 'string') return false; clipboard.writeText(text); return true; });
 
 // ---------- updates ----------
+// Starts the app again once this one has closed: without the file it was opened with, but with options such as --no-sandbox, which some Linux systems need.
+const again = () => app.relaunch({ args: process.argv.slice(1).filter((a) => a.startsWith('-')) });
 const DAY = 86400000; let run = null; let found = null;
 const prefsFile = () => path.join(app.getPath('userData'), 'updates.json');
 const prefs = () => { try { return { check: true, auto: true, last: 0, ...JSON.parse(fs.readFileSync(prefsFile(), 'utf8')) }; } catch { return { check: true, auto: true, last: 0 }; } };
@@ -40,7 +42,7 @@ const commands = {
     if (!found?.newer) return {};
     if (!found.file) throw new Error('This release has no update for this system yet. Try again later.');
     await update.install(found, run.folder, process.versions.electron);
-    app.relaunch({ args: [] }); setTimeout(() => app.quit(), 300); return { done: 'Restarting…' };
+    again(); setTimeout(() => app.quit(), 300); return { done: 'Restarting…' };
   },
 };
 ipcMain.handle('update', async (e, name) => {
@@ -64,6 +66,6 @@ module.exports.start = (how) => {
       if (dialog.showMessageBoxSync(win, { message: 'You have edits that are not saved. Close anyway?', buttons: ['Close', 'Cancel'], defaultId: 1, cancelId: 1 }) === 0) e.preventDefault();
     });
     win.on('closed', () => { win = null; });
-    await win.loadFile(page); if (await win.webContents.executeJavaScript('typeof window.openSave') === 'function') run.shown(); else if (run.dir !== run.home) { app.relaunch({ args: [] }); app.exit(1); return; } await open(given(process.argv));
+    await win.loadFile(page); if (await win.webContents.executeJavaScript('typeof window.openSave') === 'function') run.shown(); else if (run.dir !== run.home) { again(); app.exit(1); return; } await open(given(process.argv));
   });
 };
