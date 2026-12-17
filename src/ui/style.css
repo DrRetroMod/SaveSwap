@@ -8,7 +8,7 @@ button{min-height:36px;padding:6px 14px;border:1px solid var(--line);border-radi
 button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
 select,input[type=text],textarea{min-height:36px;width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--well)}
 :focus-visible{outline:3px solid var(--acc);outline-offset:1px}
-h1{font-size:17px;margin:0;white-space:nowrap}h2{font-size:21px;line-height:1.2;margin:0 0 4px}h3{font-size:15px;margin:22px 0 8px}
+h1{margin:0;white-space:nowrap}h2{font-size:21px;line-height:1.2;margin:0 0 4px}h3{font-size:15px;margin:22px 0 8px}
 p{margin:0 0 10px;max-width:70ch}.dim{color:var(--dim)}.small{font-size:13px}
 header{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
 nav{display:flex;gap:2px;flex:1}nav button{border:0;background:none;color:var(--dim)}nav button[aria-selected=true]{background:var(--soft);color:var(--acc);font-weight:600}
@@ -59,7 +59,9 @@ dialog{width:min(520px,92vw);max-height:88vh;overflow:auto;border:1px solid var(
 .done{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-top:14px;overflow-wrap:anywhere}.done p{margin:6px 0}.done .bar{margin:10px 0 0}
 .updates{margin:26px auto 0;text-align:left}section.updates{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:12px 14px;max-width:560px}.updates .bar{margin-bottom:6px}.updates label{display:flex;gap:6px;align-items:baseline;margin-top:6px}.updates input{width:auto;flex:none}.wide .updates{margin:0 0 24px}p.updates{text-align:center}.wide p.updates{text-align:left}.updates a{color:var(--acc)}.note.alpha{margin:0 auto 22px;max-width:560px}
 #keys p{margin:6px 0}#keys ul{margin:0 0 10px;padding-left:20px}
-h1{display:flex;align-items:center;gap:8px}h1 svg{fill:light-dark(#d96a00,#ff8a1f);flex:none}h1 .arrows{fill:var(--ink)}
+/* The icon and the name beside it. --icon is its size, and the rest goes by that. */
+h1,#splash{--icon:28px;display:flex;align-items:center;gap:calc(var(--icon)*.18)}h1,#splash b{font-size:calc(var(--icon)*.605);line-height:1;letter-spacing:-.02em}
+h1 svg,#splash svg{width:var(--icon);height:var(--icon);flex:none;border-radius:21.9%}[data-theme=dark] :is(h1,#splash) svg{box-shadow:0 0 0 1px var(--line)}
 #theme{width:auto;padding:6px 8px}
 details.con{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin:0 0 6px}details.con>summary{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 14px;cursor:pointer;border-radius:10px;list-style:none}details.con>summary::-webkit-details-marker{display:none}
 details.con>summary:before{content:"";flex:none;width:7px;height:7px;border:solid var(--dim);border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 3px}details.con[open]>summary:before{transform:rotate(45deg) translate(-2px,-2px)}
@@ -68,9 +70,8 @@ details.con>summary:hover{background:var(--soft)}details.con h3{margin:0;flex:1}
 .theme{display:flex;align-items:center;gap:8px;color:var(--dim)}.theme select{color:var(--ink)}
 @media(max-width:480px){header{padding:10px;gap:8px 12px}.theme{flex-direction:column;align-items:flex-start;gap:0;font-size:11px;line-height:1.2}.theme select{font-size:15px;min-height:30px;padding:2px 6px}}
 #splash{display:none}
-#splash.on{position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;gap:clamp(14px,3.4vw,36px);background:var(--bg);animation:gone .3s 1.2s ease-out both}
-#splash b{font-size:clamp(34px,11.5vw,112px);line-height:1;letter-spacing:-.02em}#splash svg{width:clamp(60px,19vw,180px);height:auto;flex:none;border-radius:22%}[data-theme=dark] #splash svg{box-shadow:0 0 0 1px var(--line)}
+#splash.on{--icon:clamp(60px,19vw,180px);position:fixed;inset:0;z-index:99;display:flex;justify-content:center;background:var(--bg);animation:gone .3s 1.2s ease-out both}
 #splash.on svg{animation:arrive .45s cubic-bezier(.2,.8,.3,1) both}
 @keyframes gone{to{opacity:0;visibility:hidden}}@keyframes arrive{from{transform:scale(.86)}}
-@media(prefers-color-scheme:dark){html:not([data-theme=light]) #splash svg{box-shadow:0 0 0 1px var(--line)}}
+@media(prefers-color-scheme:dark){html:not([data-theme=light]) :is(h1,#splash) svg{box-shadow:0 0 0 1px var(--line)}}
 @media(prefers-reduced-motion:reduce){#splash.on svg{animation:none}}

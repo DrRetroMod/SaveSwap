@@ -3,7 +3,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
+// The titles for the README, and the gap and text beside the icon in style.css, use the same sizes as CoverRelay, DropRelay and FolderTree. Change them together.
 const DARK = '#1B1A1F'; const SAVE = '#FF8A1F'; const ARROWS = '#FFFFFF';
+// Shows the edge of the tile on a dark page.
+const EDGE = '<rect class="edge" x=".5" y=".5" width="95" height="95" rx="20.5" fill="none" stroke="#37363E"/>';
 // All in a square of 96. The ring piece runs clockwise from FROM to TO (degrees), then ends in a head.
 const MID = 48; const R = 35; const W = 7; const FROM = -158; const TO = -42; const HEAD = 19; const TIP = 29; const K = 0.6; const CARD = [49, 48];
 const polar = (r, a) => [MID + r * Math.cos((a * Math.PI) / 180), MID + r * Math.sin((a * Math.PI) / 180)]; const turn = ([x, y]) => [96 - x, 96 - y];
@@ -48,10 +51,10 @@ if (process.argv[1]?.endsWith('logo.mjs')) {
     const file = (f) => new URL(`../${f}`, import.meta.url); const edit = (f, from, to) => { const s = readFileSync(file(f), 'utf8'); if (!from.test(s)) throw new Error(`${f}: no place for the logo`); writeFileSync(file(f), s.replace(from, to)); };
     const tile = `<rect width="96" height="96" rx="21" fill="${DARK}"/><path fill="${ARROWS}" d="${arrows}"/><path fill="${SAVE}" fill-rule="evenodd" d="${save}"/>`;
     writeFileSync(file('docs/logo.svg'), `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 96 96"><title>SaveSwap</title>${tile}</svg>\n`);
-    for (const f of ['docs/title-light.svg', 'docs/title-dark.svg']) edit(f, /<rect width="96".*?(?=<text)/, tile);
+    for (const f of ['docs/title-light.svg', 'docs/title-dark.svg']) edit(f, /<rect width="96".*?(?=<text)/, tile + (f.includes('dark') ? EDGE : ''));
     const path = (c, d, more = '') => `<path android:fillColor="${c}"${more} android:pathData="${d}"/>`;
     edit('android/res/drawable/card.xml', /<group.*<\/group>/s, `<group android:translateX="24" android:translateY="24" android:pivotX="48" android:pivotY="48" android:scaleX="0.92" android:scaleY="0.92">${path(ARROWS, arrows)}${path(SAVE, save, ' android:fillType="evenOdd"')}</group>`);
     edit('src/ui/index.html', /(?<=<div id="splash".*?<svg [^>]*>).*?(?=<\/svg><b>)/, tile);
-    edit('src/ui/index.html', /(?<=<h1>)<svg .*?<\/svg>/s, `<svg width="24" height="24" viewBox="5 5 86 86" aria-hidden="true"><path class="arrows" d="${arrows}"/><path fill-rule="evenodd" d="${save}"/></svg>`);
+    edit('src/ui/index.html', /(?<=<h1>)<svg .*?<\/svg>/s, `<svg viewBox="0 0 96 96" aria-hidden="true">${tile}</svg>`);
   }
 }
