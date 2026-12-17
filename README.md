@@ -1,4 +1,9 @@
-<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/title-dark.svg"><img src="docs/title-light.svg" width="500" alt="SaveSwap"></picture></h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/title-dark.svg">
+    <img src="docs/title-light.svg" width="500" alt="SaveSwap">
+  </picture>
+</h1>
 
 > [!WARNING]
 > **SaveSwap is in alpha.** Results can be wrong, and most formats have not been tried in an emulator or on a console yet. **Always back up your saves before you convert them.** Do this with every version, also after the full release.
