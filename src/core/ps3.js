@@ -1,7 +1,7 @@
 // PS3 save protection. PARAM.PFD lists the protected files, with a wrapped key and checksums for each.
 import { concat, filled, same, text, u32, put32 } from './bytes.js';
 import { aesCbc, aesEcb, hmacSha1 } from './codecs.js';
-import { secret } from './keys.js';
+import { has, secret } from './keys.js';
 import { bad } from './kit.js';
 import { parseKey } from './psp.js';
 
@@ -12,12 +12,13 @@ const isSfoName = (n) => n.toUpperCase() === 'PARAM.SFO';
 export const isPfd = (b) => b.length === 32768 && u32(b, 4) === 0x50464442;
 export function pfdOpen(file) {
   const version = u32(file, 12); if (!isPfd(file) || (version !== 3 && version !== 4)) bad('PARAM.PFD is damaged or not from a PS3 save.');
-  const b = file.slice(); b.set(aesCbc(b.slice(32, 96), secret('ps3wrap'), b.slice(16, 32), true), 32);
+  const b = file.slice(); const open = has('ps3wrap'); if (open) b.set(aesCbc(b.slice(32, 96), secret('ps3wrap'), b.slice(16, 32), true), 32);
   const cap = big(b, 96); const reserved = big(b, 104); const used = big(b, 112); const table = 120 + cap * 8; const sigs = table + reserved * 272;
   if (!cap || used > reserved || sigs + cap * 20 > b.length) bad('PARAM.PFD is damaged.');
-  const seal = version === 4 ? hmacSha1(secret('ps3gen'), b.slice(72, 92)) : b.slice(72, 92);
-  const pfd = { b, cap, reserved, table, sigs, secret: seal, entries: Array.from({ length: used }, (_, i) => { const at = table + i * 272; return { at, name: text(b, at + 8, 65) }; }) };
-  if (!same(topHash(pfd), b.slice(52, 72))) bad('PARAM.PFD is damaged (its checksum does not match).');
+  // The list of files is readable without keys. The checksum and the files themselves are not.
+  const checked = open && (version === 3 || has('ps3gen')); const seal = !checked ? null : version === 4 ? hmacSha1(secret('ps3gen'), b.slice(72, 92)) : b.slice(72, 92);
+  const pfd = { b, raw: file, version, checked, cap, reserved, table, sigs, secret: seal, entries: Array.from({ length: used }, (_, i) => { const at = table + i * 272; return { at, name: text(b, at + 8, 65) }; }) };
+  if (checked && !same(topHash(pfd), b.slice(52, 72))) bad('PARAM.PFD is damaged (its checksum does not match).');
   return pfd;
 }
 const topHash = (p) => hmacSha1(p.secret, p.b.slice(96, p.table));
@@ -26,7 +27,9 @@ function chainHash(p, slot) {
   while (i < p.reserved && list.length <= p.reserved * 2) { const at = p.table + i * 272; list.push(p.b.slice(at + 8, at + 73), p.b.slice(at + 80, at + 272)); i = big(p.b, at); }
   return hmacSha1(p.secret, concat(...list));
 }
+export const pfdKeys = (file) => ['ps3wrap', ...(u32(file, 12) === 4 ? ['ps3gen'] : [])];
 export function pfdSeal(p) {
+  pfdKeys(p.b).forEach(secret);
   for (let i = 0; i < p.cap; i += 1) p.b.set(chainHash(p, i), p.sigs + i * 20);
   p.b.set(hmacSha1(p.secret, p.b.slice(p.sigs, p.sigs + p.cap * 20)), 32); p.b.set(topHash(p), 52);
   const out = p.b.slice(); out.set(aesCbc(out.slice(32, 96), secret('ps3wrap'), out.slice(16, 32), false), 32); return out;

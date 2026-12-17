@@ -128,7 +128,7 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 | Format | Extensions | Used by | Holds |
 |---|---|---|---|
 | Backup RAM (2 KB) | `.srm` `.sav` `.brm` | RetroArch Beetle PCE, Mednafen, MiSTer, Turbo EverDrive | Backup RAM |
-| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | Backup RAM |
+| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card or the save files in Dolphin’s Wii folder) | Backup RAM |
 | MiSTer with Memory Base 128 | `.sav` | MiSTer TurboGrafx-16 core with Memory Base 128 turned on | Backup RAM, Memory Base 128 |
 | Memory Base 128 alone | `.bin` | Backups of the Memory Base 128 contents | Memory Base 128 |
 
@@ -162,7 +162,7 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 | MiSTer Controller Pak | `.cpk` | MiSTer N64 core | Controller Pak |
 | DexDrive | `.n64` | InterAct DexDrive, GameFAQs saves | Controller Pak |
 | Nintendo Switch Online | `.sram` | Switch Online N64 app | EEPROM, SRAM, FlashRAM |
-| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | EEPROM, SRAM, FlashRAM |
+| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card or the save files in Dolphin’s Wii folder) | EEPROM, SRAM, FlashRAM |
 
 ### Nintendo DS
 
@@ -181,7 +181,7 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 | Cartridge EEPROM | `.eeprom` `.sav` `.srm` | Mesen (.eeprom), for Bandai games with an EEPROM chip | Cartridge EEPROM |
 | MiSTer | `.sav` | MiSTer NES core | Battery save |
 | Nintendo Switch Online / NES Classic | `.sram` | Switch Online NES app, NES Classic Edition | Battery save |
-| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | Battery save |
+| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card or the save files in Dolphin’s Wii folder) | Battery save |
 | PocketNES (GBA) | `.esv` `.sav` `.srm` | PocketNES on GBA flash carts | Battery save |
 | Neon64 (N64) | `.srm` | Neon64 on EverDrive 64 | Battery save |
 | EverDrive 64 NES emulator | `.srm` | NES emulator built into EverDrive 64 | Battery save |
@@ -254,7 +254,7 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 | bsnes and ares clock file | `.rtc` | bsnes, ares | Real-time clock |
 | Nintendo Switch Online | `.sram` | Switch Online classics apps | Battery save |
 | SNES Classic Edition | `.sram` | SNES Classic Edition (cartridge.sram) | Battery save |
-| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | Battery save |
+| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card or the save files in Dolphin’s Wii folder) | Battery save |
 | Save state (read only) | `.state` `.save` | Snes9x, RetroArch Snes9x | Battery save |
 | RetroN 5 | `.sav` | Hyperkin RetroN 5 | Battery save |
 
@@ -315,7 +315,7 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 | Mega SD | `.srm` | Terraonion Mega SD (current firmware) | Battery SRAM, EEPROM or 16-bit save |
 | Raw save, 8-bit layout | `.sram` `.ram` `.eeprom` `.srm` `.sav` | BlastEm (save.sram), ares (.ram) | Battery SRAM, EEPROM or 16-bit save |
 | Nintendo Switch Online | `.sram` | Switch Online Genesis app | Battery SRAM, EEPROM or 16-bit save |
-| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | Battery SRAM, EEPROM or 16-bit save |
+| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card or the save files in Dolphin’s Wii folder) | Battery SRAM, EEPROM or 16-bit save |
 
 ### Sega Master System / Game Gear
 
@@ -323,7 +323,7 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 |---|---|---|---|
 | Raw battery save | `.srm` `.sav` | RetroArch, Emulicious, Meka, EverDrive, cartridge dumpers | Battery save |
 | MiSTer | `.sav` | MiSTer SMS core | Battery save |
-| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card) | Battery save |
+| Wii Virtual Console (read only) | `.bin` | Virtual Console games on Wii (data.bin on an SD card or the save files in Dolphin’s Wii folder) | Battery save |
 | SMS Advance (GBA) | `.sav` `.srm` | SMS Advance on GBA flash carts | Battery save |
 | Mega SD | `.srm` | Terraonion Mega SD | Battery save |
 | RetroN 5 | `.sav` | Hyperkin RetroN 5 | Battery save |
@@ -419,24 +419,20 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 | Vita3K folders | `.zip` | Vita3K (the “ux0” folder) | Folder of save files |
 | Decrypted save for a PS Vita | `.zip` | PS Vita with Apollo Save Tool (data/savegames) | Folder of save files |
 
-## Formats that need console keys
+## Formats that can use console keys
 
-- NEC PC Engine / TurboGrafx-16, with CD: Wii Virtual Console
-- Nintendo 64: Wii Virtual Console
-- Nintendo Entertainment System (NES) / Famicom: Wii Virtual Console
-- Nintendo Super NES (SNES) / Super Famicom: Wii Virtual Console
-- Nintendo Wii: Wii SD card save
-- Sega Genesis / Mega Drive / 32X: Wii Virtual Console
-- Sega Master System / Game Gear: Wii Virtual Console
-- Sony PlayStation: PSP / Vita virtual card
-- Sony PlayStation: PS3 single save
-- Sony PlayStation: PocketStation for PS Vita
-- Sony PlayStation 2: PS3 single save
-- Sony PlayStation 2: CodeBreaker
-- Sony PlayStation 3: PS3 save (protected)
-- Sony PlayStation Portable (PSP): Encrypted save (as on the console)
+These are locked or signed with keys that belong to the console's maker, or to CodeBreaker. SaveSwap does not include them. You can add your own key file under Formats, Console keys.
 
-These are locked or signed with keys that belong to the console's maker, or to CodeBreaker. SaveSwap does not include them. Add your own key file under Formats, Console keys. Opening `.vmp` and `.psv` files works without keys.
+| Format | Without keys |
+|---|---|
+| PSP saves | Use a copy that is not locked, and open it as “Decrypted save data”. Apollo Save Tool exports one on a PSP or PS Vita. PPSSPP makes one if you set EncryptSave to False in its ppsspp.ini and save again in the game. |
+| PS3 saves | Use a copy that is not locked, such as a save from RPCS3 or one exported with Apollo Save Tool. If it still has a PARAM.PFD file, take that file out first. PS3 games that do not lock their files work without keys. |
+| PS1 and PS2 saves for PS3, PSP and Vita (.psv, .vmp) | Opening works. New files are made without a signature. Apollo Save Tool can sign them on the console. For Apollo you can also use .mcs or .psu, which need no signature. |
+| PocketStation for PS Vita (.mcx) | To open one, use MemcardRex and save it as .mcr, which works here. This format cannot be written without keys, but the other PlayStation formats can. |
+| Wii SD card saves | In Dolphin, choose Tools, Import Wii Save. Then right-click the game, choose Open Wii Save Folder, and open the save file from there. If the import fails, start the game in Dolphin once first. |
+| CodeBreaker saves (.cbs) | mymc+ can open this file and save it as .psu, which works here. Apollo Save Tool on a PS3 can do the same. |
+
+Some of the keys are only used for a check. SaveSwap skips such a check if its key is missing, and says so where it matters.
 
 ## Formats that need a second file
 

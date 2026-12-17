@@ -30,21 +30,35 @@ From version 1.4.0 the apps update themselves. Once a day, when the app opens, i
 | Edit | Hex editor with undo, find and go to offset. Tools: find every match (text, hex, numbers), compare two saves, write numbers, patches, checksums, fill, XOR, resize, byte swapping, and checksum repair for PS1 and GameCube cards. |
 | Formats | Every format by console, updates and console keys. |
 
+The menu at the top switches between a light and a dark theme, or follows your system.
+
 Some formats need a second file, such as the game's ROM or a game key. Open the files together or add them when the app asks. A zip with saves in it opens directly. 3DS, Wii U, Switch, PS3, PS4, PS Vita and Xbox saves are folders: drop the whole folder, or use Open folder.
 
 Emulators find a save by name, so name the new file like your ROM.
 
 ## Console keys
 
-A few formats are locked or signed with keys that belong to Sony, Nintendo or CodeBreaker: encrypted PSP and PS3 saves, Wii SD card saves, writing `.psv` and `.vmp` files, PocketStation `.mcx` cards and CodeBreaker `.cbs` files.
+**You can use SaveSwap without any console keys.** A few formats are locked or signed with keys that belong to Sony, Nintendo or CodeBreaker. SaveSwap does not include them, but for most of these formats there is another way:
 
-**SaveSwap does not include these keys.** They are kept apart from the app, in the separate [SaveSwap-keys](https://github.com/DrRetroMod/SaveSwap-keys) repository. The app never contacts it and works without it. To use a key file, open Formats, Console keys, and add it. Any text or binary file that holds the keys will do. SaveSwap recognizes the right ones by their fingerprint and keeps them on your device only. Everything else works without keys.
+<!-- keys: npm run docs -->
+| Format | Without keys |
+|---|---|
+| **PSP saves** | Use a copy that is not locked, and open it as “Decrypted save data”. Apollo Save Tool exports one on a PSP or PS Vita. PPSSPP makes one if you set EncryptSave to False in its ppsspp.ini and save again in the game. |
+| **PS3 saves** | Use a copy that is not locked, such as a save from RPCS3 or one exported with Apollo Save Tool. If it still has a PARAM.PFD file, take that file out first. PS3 games that do not lock their files work without keys. |
+| **PS1 and PS2 saves for PS3, PSP and Vita (.psv, .vmp)** | Opening works. New files are made without a signature. Apollo Save Tool can sign them on the console. For Apollo you can also use .mcs or .psu, which need no signature. |
+| **PocketStation for PS Vita (.mcx)** | To open one, use MemcardRex and save it as .mcr, which works here. This format cannot be written without keys, but the other PlayStation formats can. |
+| **Wii SD card saves** | In Dolphin, choose Tools, Import Wii Save. Then right-click the game, choose Open Wii Save Folder, and open the save file from there. If the import fails, start the game in Dolphin once first. |
+| **CodeBreaker saves (.cbs)** | mymc+ can open this file and save it as .psu, which works here. Apollo Save Tool on a PS3 can do the same. |
+
+<!-- /keys -->
+
+If you do have keys, open Formats, Console keys, and add any text or binary file that holds them. SaveSwap recognizes the right ones by their fingerprint, keeps them on your device only, and then does these steps itself.
 
 ## Limits
 
 - Not every format has been tested with real saves. [The coverage table](docs/SAVE_FORMAT_COVERAGE.md) says which ones have, and [the limits page](docs/KNOWN_LIMITATIONS.md) lists what does not work.
 - PS Vita, PS4 and Switch saves must be decrypted on the console first.
-- PS3 and some PSP saves also need the game's own key.
+- Locked PS3 saves and most locked PSP saves also need the game's own key. Unlocked copies do not.
 - Original Xbox disk images and Xbox 360 packages can be read but not written.
 - Save states are not saves. The app can take the battery save out of states from Gambatte, Snes9x, mGBA and VBA-Next. It cannot make a state.
 
@@ -125,7 +139,7 @@ Add one entry to its console in `src/core/systems.js` (or `systems-more.js` for 
 | **Sony PlayStation Portable (PSP)** | Encrypted save (as on the console) (.bin) ³ · Decrypted save data (.bin) |
 | **Sony PlayStation Vita** | Vita3K folders (.zip) · Decrypted save for a PS Vita (.zip) |
 
-¹ Can be opened but not written. ² Can be written but not opened. ³ Needs [console keys](#console-keys).
+¹ Can be opened but not written. ² Can be written but not opened. ³ Partly locked or signed: see [console keys](#console-keys) for what works without them.
 <!-- /list -->
 
 More detail: [byte order and file types](docs/FORMATS.md), [layouts](docs/FORMAT_SPECIFICATIONS.md), [which format converts to which](docs/CONVERSION_COMPATIBILITY.md), [emulators](docs/EMULATOR_COMPATIBILITY.md), [hardware](docs/ORIGINAL_HARDWARE_COMPATIBILITY.md), [tests](docs/TEST_COVERAGE.md) and [what could come next](docs/SAVE_FORMAT_ROADMAP.md).

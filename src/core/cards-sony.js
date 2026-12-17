@@ -1,5 +1,5 @@
 import { SaveError, aesBlock, ascii, concat, filled, hasAt, put16, put32, sha1, text, u16 } from './bytes.js';
-import { secret } from './keys.js';
+import { has, secret } from './keys.js';
 
 // ---------- PlayStation memory card: 16 blocks of 8 KB; block 0 holds 128-byte directory frames ----------
 export const PS1_SIZE = 131072;
@@ -71,6 +71,7 @@ export function ps1ToGme(card) {
 
 // PSP .vmp / PS3 .psv signature. Algorithm documented by dots_tb's vita-mcr2vmp (psdevwiki: PS1 Savedata).
 const SONY_SEED = Uint8Array.from({ length: 20 }, (_, i) => (i < 16 ? i : 0x10 + (i - 16)));
+export const canSign = () => has('ps1psv', 'psviv');
 export function sonySign(file, seedAt, sigAt) {
   const seed = file.slice(seedAt, seedAt + 20);
   const salt = filled(64);
@@ -86,7 +87,7 @@ export function ps1ToVmp(card) {
   const h = filled(128);
   h.set([0, 0x50, 0x4d, 0x56, 0x80]); h.set(SONY_SEED, 12);
   const out = concat(h, card);
-  out.set(sonySign(out, 12, 0x20), 0x20);
+  if (canSign()) out.set(sonySign(out, 12, 0x20), 0x20);
   return out;
 }
 export function ps1ToPsv(e) {
@@ -96,7 +97,7 @@ export function ps1ToPsv(e) {
   put32(h, 0x44, 0x84, true); put32(h, 0x48, 0x200, true); put32(h, 0x5c, 0x2000, true); put32(h, 0x60, 0x9003, true);
   h.set(ascii(e.name).slice(0, 20), 0x64);
   const out = concat(h, e.data);
-  out.set(sonySign(out, 8, 0x1c), 0x1c);
+  if (canSign()) out.set(sonySign(out, 8, 0x1c), 0x1c);
   return out;
 }
 export const psvName = (name) => name.slice(0, 12) + Array.from(ascii(name.slice(12)), (v) => v.toString(16).toUpperCase().padStart(2, '0')).join('');

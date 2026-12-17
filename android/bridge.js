@@ -1,4 +1,4 @@
-// Gives the page the same “save”, “copy” and “update” hooks the Mac app has, backed by Main.java.
+// Gives the page the same “save”, “copy”, “update” and “theme” hooks the Mac app has, backed by Main.java.
 (() => {
   const waiting = new Map(); let next = 0;
   window.androidSaved = (id, ok) => { waiting.get(id)?.(ok); waiting.delete(id); };
@@ -6,6 +6,7 @@
   window.webkit = { messageHandlers: {
     save: { postMessage: ({ name, data }) => new Promise((done) => { next += 1; waiting.set(next, done); Android.save(next, name, data); }) },
     update: { postMessage: (name) => new Promise((done) => { next += 1; waiting.set(next, done); Android.update(next, name); }) },
+    theme: { postMessage: async (mode) => { Android.theme(mode); return true; } },
     copy: { postMessage: async (text) => { Android.copy(text); return true; } },
   } };
   // Files that Android hands over: one save, or everything in a folder.

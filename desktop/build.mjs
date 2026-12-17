@@ -1,38 +1,18 @@
 // Builds the Windows and Linux apps into dist/ on any Mac or Linux computer. Needs Node, curl, unzip, zip and tar.
 // Electron is downloaded once from its GitHub releases and checked against the hashes below.
+import { draw, png } from '../docs/logo.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { deflateSync, gzipSync } from 'node:zlib';
+import { gzipSync } from 'node:zlib';
 
 const VERSION = '45.8.1';
 const HASH = { 'win32-x64': '79952d052efe63056a11e868b1261585222a2bad42591d92ee90e7c0e10d1178', 'linux-x64': 'd481723fa62485b11f9fb475f8d22b4d5646f39a500d4b4767f105c98140ed97' };
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 const run = (cmd, args, opt = {}) => execFileSync(cmd, args, { stdio: ['ignore', 'ignore', 'inherit'], ...opt });
 const cache = process.env.ELECTRON_CACHE || join(homedir(), '.cache', 'saveswap-electron'); const tmp = mkdtempSync(join(tmpdir(), 'saveswap-'));
-
-// ---------- icon ----------
-/** The app icon as RGBA: a memory card on a rounded square, the same shape as docs/logo.svg (96 units wide). */
-function draw(size) {
-  const px = new Uint8Array(size * size * 4); const N = 4; const at = (v) => (v * 96) / size;
-  const inside = (x, y) => { const r = 21; const dx = Math.max(r - x, x - (96 - r), 0); const dy = Math.max(r - y, y - (96 - r), 0); return dx * dx + dy * dy <= r * r; };
-  const card = (x, y) => x >= 28 && x <= 70 && y >= 20 && y <= 76 && !(x > 56 && x - 56 > y - 20) && !(x > 38 && x < 60 && y > 52 && y < 66);
-  for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) {
-    let a = 0; let c = 0; for (let j = 0; j < N; j += 1) for (let i = 0; i < N; i += 1) { const u = at(x + (i + 0.5) / N); const v = at(y + (j + 0.5) / N); if (inside(u, v)) { a += 1; if (card(u, v)) c += 1; } }
-    const t = a ? c / a : 0; [[0x1b, 0xff], [0x1a, 0x8a], [0x1f, 0xb8]].forEach(([from, to], k) => { px[(y * size + x) * 4 + k] = Math.round(from + (to - from) * t); }); px[(y * size + x) * 4 + 3] = Math.round((a * 255) / (N * N));
-  }
-  return px;
-}
-const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
-const crc = (b) => { let c = 0xffffffff; for (const v of b) c = crcTable[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-function png(size) {
-  const px = draw(size); const rows = Buffer.alloc(size * (size * 4 + 1)); for (let y = 0; y < size; y += 1) rows.set(px.subarray(y * size * 4, (y + 1) * size * 4), y * (size * 4 + 1) + 1);
-  const chunk = (type, data) => { const b = Buffer.alloc(data.length + 12); b.writeUInt32BE(data.length, 0); b.write(type, 4, 'latin1'); data.copy(b, 8); b.writeUInt32BE(crc(b.subarray(4, data.length + 8)), data.length + 8); return b; };
-  const head = Buffer.alloc(13); head.writeUInt32BE(size, 0); head.writeUInt32BE(size, 4); head.set([8, 6, 0, 0, 0], 8);
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(rows, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
-}
 
 // ---------- Windows program file ----------
 /** Puts our icon and name into electron.exe. Every change is the same size or smaller and stays in its place, so the file’s structure is untouched. */

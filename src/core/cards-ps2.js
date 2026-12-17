@@ -2,7 +2,7 @@
 // Layout facts: Ross Ridge's "PlayStation 2 Memory Card File System" and the public-domain mymc.
 import { SaveError, aesBlock, ascii, concat, crc32, filled, hasAt, inflate, put16, put32, sha1, text, u16, u32 } from './bytes.js';
 import { packLzari, unLzari } from './codecs.js';
-import { secret } from './keys.js';
+import { has, secret } from './keys.js';
 
 const CL = 1024; const ENT = 512; const END = 0xffffffff; const FREE = 0x7fffffff; const USED = 0x80000000;
 const DIR = 0x8427; const FILE = 0x8497;
@@ -183,6 +183,7 @@ export function spsRead(b) {
 }
 
 // PS3 .psv holding a PS2 save (type 2).
+export const canSign2 = () => has('ps2psv', 'psviv');
 export function psv2Sign(b) {
   const seed = filled(32); seed.set(b.slice(8, 28)); const salt = filled(64);
   salt.set(aesBlock(seed.slice(0, 16), secret('ps2psv'), true).map((v, i) => v ^ secret('psviv')[i])); salt.set(aesBlock(seed.slice(16), secret('ps2psv'), true).map((v, i) => v ^ seed[i]).slice(0, 4), 16);
@@ -209,7 +210,7 @@ export function psv2Write(e) {
   put32(h, 0x40, files.reduce((n, f) => n + ENT + round(f.data.length, CL), 1536), true);
   ['icon.sys', text(sys, 260, 64), text(sys, 324, 64), text(sys, 388, 64)].forEach((n, i) => { const [p, s] = place.get(n) || [0, 0]; put32(h, 0x44 + i * 8, p, true); put32(h, 0x48 + i * 8, s, true); });
   put32(h, 0x64, files.length, true);
-  const out = concat(h, ...files.map((f) => f.data)); out.set(psv2Sign(out), 0x1c);
+  const out = concat(h, ...files.map((f) => f.data)); if (canSign2()) out.set(psv2Sign(out), 0x1c);
   return out;
 }
 

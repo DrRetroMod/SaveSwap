@@ -10,7 +10,7 @@ import { isSarooCart, sarooCartBuild, sarooCartList, scdBuild, scdList } from '.
 import { aesCbc, packLzari, sha256, unLzari, unLzo, lzo, zipList, zipStore } from '../src/core/codecs.js';
 import { diff, findAll, patchApply, patchText, sums, toBytes } from '../src/core/edit.js';
 import { pspDecrypt, sfoCheck } from '../src/core/psp.js';
-import { KEY_GROUPS, findKeys, hasKeys, savedKeys, setKeys } from '../src/core/keys.js';
+import { KEY_GROUPS, findKeys, has, keyState, savedKeys, setKeys } from '../src/core/keys.js';
 import { convert, detect, optionsFor, read, targets, unwrap, verify, write } from '../src/core/convert.js';
 import { commonSystems, convertMany, inspect } from '../src/core/batch.js';
 import { buildReport, reportText } from '../src/core/report.js';
@@ -276,6 +276,10 @@ test('PS3 saves decrypt, keep their signature, and refuse a wrong key', async ()
   const { parts } = await read(zip, 'ps3', 'console', { key: hex(id) }); assert.ok(same(parts['GAME.SAV'], data));
   const back = await write('ps3', 'console', parts, {}, 'x'); const r2 = await read(back.files[0].bytes, 'ps3', 'console', { key: ascii(`[BLES00000/BLUS00000]\nsecure_file_id:*=${hex(id)}\n`) }); sameParts(r2.parts, parts, 'PS3');
   const emu = await write('ps3', 'rpcs3', parts, {}, 'x'); assert.equal(detect(emu.files[0].bytes, 'x.zip').candidates[0].format, 'rpcs3'); sameParts((await read(emu.files[0].bytes, 'ps3', 'rpcs3')).parts, parts, 'RPCS3');
+  await assert.rejects(without(null, () => read(zip, 'ps3', 'console', { key: hex(id) })), /console keys for PS3/); sameParts((await without(['ps3wrap'], () => read(zip, 'ps3', 'console', { key: hex(id) }))).parts, parts, 'one key is enough');
+  // A game that locks none of its files: the same PARAM.PFD, without the file it protects.
+  const free = tree({ 'BLES00000-TEST/PARAM.SFO': sfo3, 'BLES00000-TEST/PARAM.PFD': pfd, 'BLES00000-TEST/OPEN.DAT': data });
+  await without(null, async () => { const r = await read(free, 'ps3', 'console'); assert.ok(same(r.parts['OPEN.DAT'], data)); const w = await write('ps3', 'console', r.parts, {}, 'x'); assert.ok(same((await read(w.files[0].bytes, 'ps3', 'console')).parts['OPEN.DAT'], data)); assert.match(w.notes.join(), /could not check/); assert.ok(same((await read(free, 'ps3', 'rpcs3')).parts['OPEN.DAT'], data)); await assert.rejects(read(zip, 'ps3', 'rpcs3'), /take PARAM\.PFD out/); });
 });
 
 /** Lays blocks out one after another, writing a checksum table wherever one is due. */
@@ -448,21 +452,46 @@ test('damaged input never crashes a reader in an unplanned way', async () => {
   assert.deepEqual([...odd.keys()], []);
 });
 
-test('formats that need console keys say so, and no key is part of the app', async () => {
-  const card = SAMPLES.ps1[0].card; const vmp = await out1('ps1', 'vmp', { card });
-  try {
-    setKeys({}); assert.ok(KEY_GROUPS.every((g) => !hasKeys(g.id)));
-    await assert.rejects(write('ps1', 'vmp', { card }, {}, 'x'), /console keys for PS1 and PS2/); await assert.rejects(write('psp', 'enc', SAMPLES.psp[0], OPTS, 'x'), /console keys for PSP/);
-    assert.ok(same((await read(vmp, 'ps1', 'vmp')).parts.card, card), 'opening a .vmp needs no key'); assert.equal((await write('ps1', 'raw', { card }, {}, 'x')).files.length, 1);
-    for (const sys of SYSTEMS) for (const f of sys.formats) if (f.keys) assert.ok(KEY_GROUPS.some((g) => g.id === f.keys), `${sys.id}/${f.id}`);
+const without = async (ids, fn) => { try { setKeys(ids === null ? {} : Object.fromEntries(Object.entries(fakeKeys).filter(([id]) => ids.includes(id)))); return await fn(); } finally { setKeys(fakeKeys); } };
+test('without console keys: what is possible works, and the rest says what to do', async () => {
+  const card = SAMPLES.ps1[0].card; const card2 = SAMPLES.ps2[0].card; const mcx = await out1('ps1', 'mcx', { card }); const signed = await out1('ps1', 'vmp', { card });
+  await without(null, async () => {
+    assert.ok(KEY_GROUPS.every((g) => keyState(g.id) === (g.open.length ? 'none' : 'open') && g.without.length > 40 && g.open.every((id) => id in g.keys)));
+    // .vmp and .psv open and are written without a signature
+    assert.ok(same((await read(signed, 'ps1', 'vmp')).parts.card, card)); const v = await write('ps1', 'vmp', { card }, {}, 'x'); assert.match(v.notes.join(), /no signature/); assert.ok(same(v.files[0].bytes.slice(0x20, 0x34), filled(20))); assert.ok(same((await read(v.files[0].bytes, 'ps1', 'vmp')).parts.card, card));
+    for (const [sys, parts] of [['ps1', { card }], ['ps2', { card: card2 }]]) { const o = await defaults(sys, 'psv', parts); const w = await write(sys, 'psv', parts, o, 'x'); assert.match(w.notes.join(), /no signature/); assert.equal((await verify(sys, 'psv', parts, w, o)).level, 'same'); }
+    assert.equal(detect(mcx, 'x.mcx').candidates[0].format, 'mcx'); await assert.rejects(read(mcx, 'ps1', 'mcx'), /MemcardRex.*Console keys/); await assert.rejects(write('ps1', 'mcx', { card }, {}, 'x'), /console keys/); await assert.rejects(write('psp', 'enc', SAMPLES.psp[0], OPTS, 'x'), /console keys for PSP/);
     assert.deepEqual(findKeys(ascii(`a = ${hex(noise(16, 3))}\nb = 0x12, 0x34`)), []); assert.deepEqual(findKeys(noise(4000)), []); assert.deepEqual(savedKeys(), {});
-  } finally { setKeys(fakeKeys); }
+  });
+  await without(['mcx'], async () => { const r = await read(mcx, 'ps1', 'mcx'); assert.deepEqual(r.notes, []); assert.ok(same(r.parts.card, card)); assert.equal(keyState('mcx'), 'open'); });
+  for (const sys of SYSTEMS) for (const f of sys.formats) if (f.keys) assert.ok(KEY_GROUPS.some((g) => g.id === f.keys), `${sys.id}/${f.id}`);
+});
+test('PSP saves need only the keys for their own kind', async () => {
+  const data = put(filled(4096), 100, 'plain text in here'); const GB = { 0x41: ['psp18', 'psp100', 'psp5pre', 'psp5post'], 0x21: ['psp14', 'psp87', 'psp3pre', 'psp3post'], 1: ['psp4', 'psp83'] }; const at = sfo.length - 16 - 128;
+  for (const [mode, ids] of Object.entries(GB)) {
+    const s = sfo.slice(); s[at] = Number(mode); const f = (await write('psp', 'enc', { data, sfo: s }, { key }, 'x')).files;
+    await without(ids, async () => { for (const ctx of [{ key, sfo: f[1].bytes }, { key }]) assert.ok(same((await read(f[0].bytes, 'psp', 'enc', ctx)).parts.data, data), mode); });
+    await without(ids.slice(1), () => assert.rejects(read(f[0].bytes, 'psp', 'enc', { key, sfo: f[1].bytes }), /console keys for PSP/));
+    await without(Object.entries(GB).find(([m]) => m !== mode)[1], () => assert.rejects(read(f[0].bytes, 'psp', 'enc', { key }), /console keys for PSP/));
+  }
+  const open = sfo.slice(); open[at] = 0; await without(null, async () => { const r = await read(data, 'psp', 'enc', { sfo: open }); assert.ok(same(r.parts.data, data)); assert.match(r.notes.join(), /not encrypted/); });
+});
+test('Virtual Console saves that Dolphin unlocked open without keys', async () => {
+  const sram = noise(8192, 60); await without(null, async () => {
+    const nes = concat(put(filled(64), 0, 'EBDM'), sram); assert.deepEqual(detect(nes, 'savedata.bin').candidates[0], { system: 'nes', format: 'wii', score: 112 }); assert.ok(same((await read(nes, 'nes', 'wii')).parts.sram, sram));
+    const sega = (d) => { const h = filled(49152); put(h, 0, 'VCSD'); put(h, 12, 'SRAM'); put32(h, 16, d.length, true); h.set(d, 20); return h; };
+    assert.deepEqual(detect(sega(sram), 'savedata.bin').candidates.slice(0, 2).map((c) => c.system).sort(), ['md', 'sms']); assert.equal(detect(sega(sram), 'savedata.bin').certain, false);
+    assert.ok(same((await read(sega(sram), 'sms', 'wii')).parts.sram, sram)); assert.ok((await read(sega(noise(128, 61)), 'md', 'wii')).parts.direct);
+    const flash = noise(131072, 62); assert.equal(detect(flash, 'EEP_NMQE').candidates[0].format, 'wii'); assert.notEqual(detect(flash, 'EEP.bin').candidates[0]?.format, 'wii'); assert.ok(same((await read(flash, 'n64', 'wii')).parts.flash, flash));
+    const locked = filled(0xf140 + 0x80 + 64 + 64); put32(locked, 0xf0c0, 0x70); put(locked, 0xf0c4, 'Bk'); put32(locked, 0xf0cc, 1); put(locked, 0xf124, 'FAAE'); put32(locked, 0xf140, 0x03adf17e); put32(locked, 0xf144, 64); locked[0xf14a] = 1; put(locked, 0xf14b, 'savedata.bin');
+    await assert.rejects(read(locked, 'nes', 'wii'), /holds savedata\.bin.*Dolphin.*Console keys/);
+  });
 });
 
 // Runs only where someone has their own keys: SAVESWAP_KEYS=/path/to/keyfile npm test
 test('a real key file is recognized', { skip: !process.env.SAVESWAP_KEYS }, async () => {
   const { readFileSync } = await import('node:fs');
-  try { setKeys({}); findKeys(new Uint8Array(readFileSync(process.env.SAVESWAP_KEYS))); assert.deepEqual(KEY_GROUPS.filter((g) => !hasKeys(g.id)).map((g) => g.id), []); } finally { setKeys(fakeKeys); }
+  try { setKeys({}); findKeys(new Uint8Array(readFileSync(process.env.SAVESWAP_KEYS))); assert.deepEqual(KEY_GROUPS.filter((g) => keyState(g.id) !== 'all').map((g) => g.id), []); } finally { setKeys(fakeKeys); }
 });
 
 test('the console list covers every format, from A to Z', async () => {

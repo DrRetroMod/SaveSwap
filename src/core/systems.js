@@ -15,7 +15,7 @@ import * as p2 from './cards-ps2.js';
 import * as fc from './flashcart.js';
 import * as st from './states.js';
 import * as wii from './wii.js';
-import { hasKeys, secret } from './keys.js';
+import { has, secret } from './keys.js';
 import * as clk from './clocks.js';
 import { sha256, aesCbc, zipStore } from './codecs.js';
 import { K, bad, choice, entryChoice, needRom, nsoRaw, one, padded, pick, range, raw, retron5, romChoice, sizeChoice } from './kit.js';
@@ -25,9 +25,15 @@ import { FOLDERS, folderFiles, folderNames } from './folders.js';
 // ---------- NES / SNES ----------
 // Wii Virtual Console saves: the first letter of the game ID says which console the game is from.
 const wiiFormat = (letters, carries, parts) => ({
-  id: 'wii', name: 'Wii Virtual Console', keys: 'wii', ext: ['bin'], usedBy: 'Virtual Console games on Wii (data.bin on an SD card)', kind: 'Official service', carries, readOnly: 'A Wii only accepts saves signed by a Wii, so this app can only read these.',
-  detect: (b) => (wii.isWii(b) && letters.includes(wii.wiiGame(b)[0]) ? 99 : 0),
-  read(b) { if (wii.isWii(b) && !letters.includes(wii.wiiGame(b)[0])) bad('This Wii save belongs to a game from another console.'); const w = wii.wiiVc(b); return { parts: parts(w.data, w), notes: [`Virtual Console game: ${w.title}`] }; },
+  id: 'wii', name: 'Wii Virtual Console', keys: 'wii', ext: ['bin'], usedBy: 'Virtual Console games on Wii (data.bin on an SD card or the save files in Dolphin’s Wii folder)', kind: 'Official service', carries, readOnly: 'A Wii only accepts saves signed by a Wii, so this app can only read these.',
+  detect: (b, name = '') => (wii.isWii(b) ? (letters.includes(wii.wiiGame(b)[0]) ? 99 : 0) : wii.UNLOCKED[letters[0]]?.(b, name) ? 97 : 0),
+  read(b, ctx = {}) {
+    if (!wii.isWii(b)) {
+      const is = wii.UNLOCKED[letters[0]]; if (!is) bad('This is not a Wii data.bin save. If it is a save file from Dolphin’s Wii folder, choose “Raw battery save”.'); if (!is(b, 'RAM_AAAA')) bad('This is not a Virtual Console save for this console.');
+      return { parts: parts(b, { game: '', title: ctx.name }), notes: ['This Virtual Console save was already unlocked, so no key was needed.'] };
+    }
+    if (!letters.includes(wii.wiiGame(b)[0])) bad('This Wii save belongs to a game from another console.'); const w = wii.wiiVc(b); return { parts: parts(w.data, w), notes: [`Virtual Console game: ${w.title}`] };
+  },
 });
 const STATE_NOTE = 'The battery save was taken out of this save state. Progress made after the last in-game save is not in it.';
 const stateFormat = (usedBy, part, tries, note = '') => ({
@@ -424,6 +430,8 @@ const psCard = (b) => (sony.isPs1Card(b) ? { parts: { card: b } } : bad('This is
 const isShortGme = (b) => hasAt(b, 0, '123-456-STD') && hasAt(b, 3904, 'MC') && b.length < 3904 + sony.PS1_SIZE;
 const ps1Name = (b, o) => text(b, o, 20);
 const ps1Single = (data) => (data.length && data.length % 8192 === 0 && hasAt(data, 0, 'SC') ? data : bad('The save data in this file is damaged.'));
+/** Said when a file that consoles want signed is made without the keys for it. */
+export const UNSIGNED = 'This file has no signature, because that needs console keys. A console refuses it like this. Sign it first with Apollo Save Tool on the console.';
 const ps1 = {
   id: 'ps1', name: 'Sony PlayStation', parts: { card: 'Memory card' },
   card: { part: 'card', list: sony.ps1List, build: sony.ps1Build }, deleted: sony.ps1Deleted,
@@ -433,22 +441,22 @@ const ps1 = {
       read(b) { const r = psCard(resize(b.slice(3904), Math.max(sony.PS1_SIZE, b.length - 3904), 0)); return isShortGme(b) ? { ...r, notes: ['This DexDrive file was cut short after its last used block. The empty blocks were added back.'] } : r; }, write: (p) => one(sony.ps1ToGme(p.card)) },
     {
       id: 'vmp', name: 'PSP / Vita virtual card', keys: 'psv', ext: ['vmp'], usedBy: 'PS1 Classics on PSP and PS Vita', kind: 'Official service', carries: ['card'], detect: (b) => (hasAt(b, 0, '\0PMV') ? 97 : 0),
-      read(b) { if (!hasAt(b, 0, '\0PMV')) bad('This is not a PSP memory card.'); return { ...psCard(b.slice(128)), notes: !hasKeys('psv') || same(sony.sonySign(b, 12, 0x20), b.slice(0x20, 0x34)) ? [] : ['The signature in this file is wrong. The converted file will get a correct one.'] }; },
-      write: (p) => one(sony.ps1ToVmp(p.card)),
+      read(b) { if (!hasAt(b, 0, '\0PMV')) bad('This is not a PSP memory card.'); return { ...psCard(b.slice(128)), notes: !sony.canSign() || same(sony.sonySign(b, 12, 0x20), b.slice(0x20, 0x34)) ? [] : ['The signature in this file is wrong or missing. The save itself can still be used.'] }; },
+      signs: sony.canSign, write: (p) => one(sony.ps1ToVmp(p.card), sony.canSign() ? [] : [UNSIGNED]),
     },
     {
       id: 'vgs', name: 'Connectix VGS', ext: ['mem', 'vgs'], usedBy: 'Connectix Virtual Game Station', kind: 'Emulator', carries: ['card'], detect: (b) => (hasAt(b, 0, 'VgsM') ? 97 : 0), read: (b) => psCard(b.slice(64)),
       write(p) { const h = filled(64); h.set(ascii('VgsM')); h[4] = 1; h[8] = 1; h[12] = 1; h[17] = 2; return one(concat(h, p.card)); },
     },
     {
-      id: 'psv', name: 'PS3 single save', keys: 'psv', ext: ['psv'], usedBy: 'PS3 USB export (PS3/EXPORT/PSV)', kind: 'Official service', carries: ['card'], detect: (b) => (hasAt(b, 0, '\0VSP') && b[0x3c] === 1 ? 97 : 0),
+      id: 'psv', name: 'PS3 single save', keys: 'psv', signs: sony.canSign, ext: ['psv'], usedBy: 'PS3 USB export (PS3/EXPORT/PSV)', kind: 'Official service', carries: ['card'], detect: (b) => (hasAt(b, 0, '\0VSP') && b[0x3c] === 1 ? 97 : 0),
       read(b) {
         if (!hasAt(b, 0, '\0VSP')) bad('This is not a PS3 .psv save.');
         if (b[0x3c] !== 1) bad('This .psv holds a PlayStation 2 save. Choose PlayStation 2 as the console.');
-        return { parts: { card: sony.ps1Build([{ name: ps1Name(b, 0x64), data: ps1Single(b.slice(0x84)) }]) }, notes: !hasKeys('psv') || same(sony.sonySign(b, 8, 0x1c), b.slice(0x1c, 0x30)) ? [] : ['The signature in this file is wrong. The converted file will get a correct one.'] };
+        return { parts: { card: sony.ps1Build([{ name: ps1Name(b, 0x64), data: ps1Single(b.slice(0x84)) }]) }, notes: !sony.canSign() || same(sony.sonySign(b, 8, 0x1c), b.slice(0x1c, 0x30)) ? [] : ['The signature in this file is wrong or missing. The save itself can still be used.'] };
       },
       options: (p) => [entryChoice(sony.ps1List(p.card))],
-      write(p, o) { const e = pick(sony.ps1List(p.card), o); return { files: [{ bytes: sony.ps1ToPsv(e), name: sony.psvName(e.name), ext: 'PSV' }], notes: ['Keep this file name: the PS3 checks it.'] }; },
+      write(p, o) { const e = pick(sony.ps1List(p.card), o); return { files: [{ bytes: sony.ps1ToPsv(e), name: sony.psvName(e.name), ext: 'PSV' }], notes: ['Keep this file name: the PS3 checks it.', ...(sony.canSign() ? [] : [UNSIGNED])] }; },
     },
     {
       id: 'mcs', name: 'MCS single save', ext: ['mcs', 'ps1'], usedBy: 'MemcardRex, PSXGameEdit', kind: 'Emulator', carries: ['card'],
@@ -471,8 +479,9 @@ const ps1 = {
     },
     {
       id: 'mcx', name: 'PocketStation for PS Vita', keys: 'mcx', ext: ['mcx'], usedBy: 'PocketStation app on PS Vita', kind: 'Official service', carries: ['card'],
-      detect: (b) => (b.length === 0x200a0 && (!hasKeys('mcx') || hasAt(aesCbc(b.slice(0, 0x90), secret('mcx'), secret('mcxiv'), true), 0x80, 'MC')) ? 98 : 0),
-      read(b) { if (b.length !== 0x200a0) bad('This is not a PocketStation card.'); const d = aesCbc(b, secret('mcx'), secret('mcxiv'), true); return { ...psCard(d.slice(0x80, 0x20080)), notes: same(sha256(d.slice(0, 0x20080)), d.slice(0x20080)) ? [] : ['The checksum in this file is wrong. The converted file will get a correct one.'] }; },
+      detect: (b) => (b.length === 0x200a0 && (!has('mcx') || hasAt(aesCbc(b.slice(0, 0x90), secret('mcx'), filled(16), true), 0x80, 'MC')) ? 98 : 0), keyIds: () => ['mcx', 'mcxiv'],
+      // The start value only changes the first 16 bytes, and those are always zero. The checksum shows if that was wrong.
+      read(b) { if (b.length !== 0x200a0) bad('This is not a PocketStation card.'); const d = aesCbc(b, secret('mcx'), filled(16), true); d.fill(0, 0, 16); return { ...psCard(d.slice(0x80, 0x20080)), notes: same(sha256(d.slice(0, 0x20080)), d.slice(0x20080)) ? [] : ['The checksum in this file is wrong. The converted file will get a correct one.'] }; },
       write(p) { const d = concat(filled(0x80), p.card); return one(aesCbc(concat(d, sha256(d)), secret('mcx'), secret('mcxiv'), false)); },
     },
   ],
@@ -506,7 +515,7 @@ const ps2 = {
       write(p, o, name) { const list = p2.ps2List(p.card); const notes = ['Unzip it into PCSX2’s memory card folder, then choose the folder under Settings, Memory Cards.']; try { p2.ps2Build(list); } catch { notes.push('These saves need more than 8 MB. PCSX2 folder cards hold 8 MB at a time, so turn on its filter by game.'); } const top = (name || 'Mcd001').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/\.ps2$/i, ''); return one(zipStore(p2.ps2ToFolder(list).map((f) => ({ name: `${top}.ps2/${f.name}`, data: f.data }))), notes); },
     },
     { ...ps2Single('psu', 'EMS single save', ['psu'], 'uLaunchELF, wLaunchELF, EMS adapter, mymc, PCSX2', 'Memory card reader', p2.isPsu, p2.psuRead), write(p, o) { const e = pick(p2.ps2List(p.card), o); return { files: [{ bytes: p2.psuWrite(e), name: e.name }] }; } },
-    { ...ps2Single('psv', 'PS3 single save', ['psv'], 'PS3 USB export (PS3/EXPORT/PSV)', 'Official service', p2.isPsv2, p2.psv2Read), keys: 'psv', write(p, o) { const e = pick(p2.ps2List(p.card), o); return { files: [{ bytes: p2.psv2Write(e), name: sony.psvName(e.name), ext: 'PSV' }], notes: ['Keep this file name: the PS3 checks it.'] }; } },
+    { ...ps2Single('psv', 'PS3 single save', ['psv'], 'PS3 USB export (PS3/EXPORT/PSV)', 'Official service', p2.isPsv2, p2.psv2Read), keys: 'psv', signs: p2.canSign2, write(p, o) { const e = pick(p2.ps2List(p.card), o); return { files: [{ bytes: p2.psv2Write(e), name: sony.psvName(e.name), ext: 'PSV' }], notes: ['Keep this file name: the PS3 checks it.', ...(p2.canSign2() ? [] : [UNSIGNED])] }; } },
     { ...ps2Single('max', 'Action Replay Max', ['max', 'pws'], 'Action Replay Max, MAX Drive', 'Cheat device', p2.isMax, p2.maxRead), write(p, o) { const e = pick(p2.ps2List(p.card), o); return { files: [{ bytes: p2.maxWrite(e), name: e.name }], notes: ['This format keeps the files but not their dates or attributes.'] }; } },
     { ...ps2Single('cbs', 'CodeBreaker', ['cbs'], 'CodeBreaker', 'Cheat device', p2.isCbs, p2.cbsRead), keys: 'cbs', readOnly: PSU_HINT },
     { ...ps2Single('sps', 'SharkPort / X-Port', ['sps', 'xps'], 'SharkPort, X-Port', 'Cheat device', p2.isSps, p2.spsRead), readOnly: PSU_HINT },
@@ -560,7 +569,7 @@ const md = {
     { id: 'megasd', name: 'Mega SD', ext: ['srm'], usedBy: 'Terraonion Mega SD (current firmware)', kind: 'Flash cart', carries: ['sram', 'direct'], detect: (b) => (BUP2(b) && b.length === 32772 ? 85 : 0), read: (b) => (BUP2(b) ? { parts: mdCompact(b.slice(4)), notes: [MD_GUESS] } : bad('This is not a current Mega SD save. Older ones use the raw 16-bit layout.')), write: (p) => one(concat(ascii('BUP2'), resize(mdWrite(p), 32 * K, 0xff))) },
     { id: 'compact', name: 'Raw save, 8-bit layout', ext: ['sram', 'ram', 'eeprom', 'srm', 'sav'], usedBy: 'BlastEm (save.sram), ares (.ram)', kind: 'Emulator', carries: ['sram', 'direct'], detect: (b) => (range(128, 64 * K).includes(b.length) && !isExpanded(b) ? 5 : 0), read: (b) => ({ parts: mdCompact(b), notes: [MD_GUESS] }), options: (p) => [sizeChoice(range(p.direct ? 128 : 8 * K, 64 * K), mdWrite(p).length)], write: (p, o) => one(resize(mdWrite(p), Number(o.size ?? mdWrite(p).length), 0xff)) },
     { id: 'nso', name: 'Nintendo Switch Online', ext: ['sram'], usedBy: 'Switch Online Genesis app', kind: 'Official service', carries: ['sram', 'direct'], detect: () => 0, read: (b) => ({ parts: mdCompact(b), notes: [MD_GUESS] }), write: (p) => one(mdWrite(p)) },
-    wiiFormat('M', ['sram', 'direct'], (d, w) => { const b = wii.wiiSega(d); return /^MAV/.test(w.game) ? { direct: tidy(b, 128) } : { sram: b }; }),
+    wiiFormat('M', ['sram', 'direct'], (d, w) => { const b = wii.wiiSega(d); return /^MAV/.test(w.game) || b.length === 128 ? { direct: tidy(b, 128) } : { sram: b }; }),
   ],
 };
 

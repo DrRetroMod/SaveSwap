@@ -1,7 +1,7 @@
 import { SaveError, collapse, concat, expand, filled, fmtSize, isBlank, same, swapBytes, u16, u32 } from '../core/bytes.js';
 import { repairPs1 } from '../core/cards-sony.js';
 import { repairGc } from '../core/cards-nintendo.js';
-import { SYSTEMS, SYSTEMS_AZ, cardViews, getFormat, getSystem } from '../core/systems.js';
+import { SYSTEMS, SYSTEMS_AZ, UNSIGNED, cardViews, getFormat, getSystem } from '../core/systems.js';
 import { CONSOLES, formatsOf } from '../core/consoles.js';
 import { detect, optionsFor, read, splitName, targets, unwrap, verify, write, zipFiles } from '../core/convert.js';
 import { commonSystems, convertMany, inspect } from '../core/batch.js';
@@ -11,7 +11,7 @@ import { KINDS, diff, findAll, patchApply, patchText, sums, toBytes, xor } from 
 import { isRaState } from '../core/states.js';
 import { zipStore } from '../core/codecs.js';
 import { isDisk, xboxSaves } from '../core/xbox.js';
-import { KEY_GROUPS, findKeys, hasKeys, savedKeys, setKeys } from '../core/keys.js';
+import { KEY_GROUPS, findKeys, has, keyState, lacksText, savedKeys, setKeys } from '../core/keys.js';
 
 const $ = (id) => document.getElementById(id);
 function h(tag, props = {}, ...kids) {
@@ -220,7 +220,7 @@ function dataMap(b) {
     let n = 0; const step = Math.max(1, (to - from) >> 11); let seen = 0;
     for (let k = from; k < to; k += step) { seen += 1; if (b[k] !== 0 && b[k] !== 0xff) n += 1; }
     const d = n / seen; if (n) used += 1;
-    map.append(h('i', { style: n ? `background:rgba(138,28,80,${0.35 + 0.65 * d})` : '' }));
+    map.append(h('i', { style: n ? `background:rgba(226,98,0,${0.35 + 0.65 * d})` : '' }));
   }
   map.setAttribute('aria-label', `Map of the file from start to end: data in ${used} of ${cells} sections`);
   map.title = 'Where the data is, from the start of the file to the end';
@@ -244,23 +244,31 @@ function contents(sys) {
   const all = Object.keys(S.parts).map((k) => `${label(sys, k)} (${fmtSize(S.parts[k].length)})`);
   return all.length > 6 ? `${all.length} files, ${fmtSize(Object.values(S.parts).reduce((n, b) => n + b.length, 0))} in all` : all.join(', ');
 }
+// ---------- theme ----------
+// The apps also use it for the window around the page.
+const setTheme = (t) => { const mode = ['light', 'dark'].includes(t) ? t : ''; if (mode) document.documentElement.dataset.theme = mode; else delete document.documentElement.dataset.theme; $('theme').value = mode; window.webkit?.messageHandlers?.theme?.postMessage(mode || 'system'); };
+const savedTheme = () => { try { return localStorage.getItem('theme') || ''; } catch { return ''; } };
+
 // ---------- console keys ----------
 // Kept on this device only, next to the app's own settings.
 const keyStore = { load() { try { return JSON.parse(localStorage.getItem('keys') || '{}'); } catch { return {}; } }, save() { try { localStorage.setItem('keys', JSON.stringify(savedKeys())); return true; } catch { return false; } } };
 setKeys(keyStore.load());
+let showKeys = false; // open once, right after a change
 async function addKeys(list) {
-  const had = KEY_GROUPS.filter((g) => hasKeys(g.id)).length; let n = 0; for (const f of list) n += findKeys(await readFile(f)).length;
+  const had = KEY_GROUPS.filter((g) => keyState(g.id) === 'all').length; let n = 0; for (const f of list) n += findKeys(await readFile(f)).length;
   if (!n) { toast('No console keys that SaveSwap can use were found in this file.'); return; }
-  const kept = keyStore.save(); const now = KEY_GROUPS.filter((g) => hasKeys(g.id)).length;
+  const kept = keyStore.save(); const now = KEY_GROUPS.filter((g) => keyState(g.id) === 'all').length;
   toast(`${n} ${n === 1 ? 'key' : 'keys'} added. ${now > had ? 'More formats work now.' : ''}${kept ? '' : ' They could not be stored, so add them again next time.'}`);
-  if (S.file && S.error && S.system) await load(); render();
+  if (S.file && S.error && S.system) await load(); showKeys = true; render();
 }
 const keysButton = () => h('button', { onclick: () => $('keyfile').click() }, 'Add key file…');
 function keysBox() {
-  return h('section', { className: 'updates', id: 'keys' }, h('b', {}, 'Console keys'),
-    h('p', { className: 'small' }, 'A few formats are locked with keys that belong to Sony, Nintendo or CodeBreaker. SaveSwap does not include them. They are kept in a separate repository, github.com/DrRetroMod/SaveSwap-keys, which the app never contacts. Add any text or binary file that holds them. SaveSwap finds the ones it knows and keeps them on this device only.'),
-    h('ul', { className: 'small' }, KEY_GROUPS.map((g) => h('li', {}, `${g.name}: `, h('b', {}, hasKeys(g.id) ? 'ready' : 'needs keys')))),
-    h('div', { className: 'bar' }, keysButton(), Object.keys(savedKeys()).length > 0 && h('button', { onclick: () => { if (!window.confirm('Remove the console keys from this device?')) return; setKeys({}); keyStore.save(); render(); } }, 'Remove keys')));
+  const open = showKeys; showKeys = false; const ready = KEY_GROUPS.filter((g) => keyState(g.id) === 'all').length;
+  return h('details', { className: 'updates con', id: 'keys', open }, h('summary', {}, h('h3', {}, 'Console keys'), h('span', { className: 'small dim' }, ready ? `${ready} of ${KEY_GROUPS.length} added` : 'optional')), h('div', { className: 'in' },
+    h('p', { className: 'small' }, 'You can use SaveSwap without these. A few formats are locked or signed with keys that belong to Sony, Nintendo or CodeBreaker, which SaveSwap does not include. For each one, this says what to do without them.'),
+    h('ul', { className: 'small' }, KEY_GROUPS.map((g) => { const state = keyState(g.id); return h('li', {}, `${g.name}: `, h('b', {}, state === 'all' ? 'keys added' : state === 'open' && g.open.length ? 'can be opened, not written' : state === 'some' ? 'some keys missing' : 'no keys'), state !== 'all' && h('div', { className: 'dim' }, g.without)); })),
+    h('p', { className: 'small' }, 'If you have keys, add any text or binary file that holds them. SaveSwap finds the ones it knows and keeps them on this device only.'),
+    h('div', { className: 'bar' }, keysButton(), Object.keys(savedKeys()).length > 0 && h('button', { onclick: () => { if (!window.confirm('Remove the console keys from this device?')) return; setKeys({}); keyStore.save(); showKeys = true; render(); } }, 'Remove keys'))));
 }
 
 // ---------- updates ----------
@@ -326,8 +334,8 @@ function targetPanel(sys) {
   if (!list.some((f) => f.id === S.target)) { S.target = (list.find((f) => f.id !== S.source) || list[0])?.id || ''; S.opts = {}; }
   let opts = []; let optError = '';
   try { opts = S.target ? optionsFor(S.system, S.target, S.parts) : []; } catch (e) { optError = fail(e); }
-  const group = sys.formats.find((f) => f.id === S.target)?.keys; const lacking = group && !hasKeys(group) ? KEY_GROUPS.find((g) => g.id === group) : null;
   opts.forEach((o) => { if (!(o.id in S.opts)) S.opts[o.id] = o.type === 'file' ? S.kept[o.id] ?? null : o.value; });
+  const aim = sys.formats.find((f) => f.id === S.target); let lacking; try { lacking = aim?.keyIds?.(S.parts, S.opts).find((id) => !has(id)); } catch { lacking = ''; }
   const field = (o) => {
     if (o.type === 'file') return fileField(`opt-${o.id}`, o.label, o.hint, S.opts[o.id] ? { name: S.kept[`${o.id}Name`] || 'Added', bytes: S.opts[o.id] } : null, (name, bytes) => { S.opts[o.id] = bytes; S.kept[o.id] = bytes; S.kept[`${o.id}Name`] = name || (bytes ? 'Typed in' : ''); render(); }, o.text);
     if (o.type === 'text') return h('label', { className: 'f' }, h('span', {}, o.label), h('input', { type: 'text', id: `opt-${o.id}`, value: S.opts[o.id], oninput: (e) => { S.opts[o.id] = e.target.value; } }));
@@ -336,7 +344,7 @@ function targetPanel(sys) {
   return h('section', {}, h('h2', {}, 'Convert to'), h('p', { className: 'dim small' }, `Formats used on ${sys.name} that can hold this save.`),
     h('div', { className: 'list', role: 'radiogroup', 'aria-label': 'Target format' }, list.map((f) => h('button', { className: 'pick', role: 'radio', id: `t-${f.id}`, 'aria-checked': String(f.id === S.target), onclick: () => { S.target = f.id; S.opts = {}; render(`t-${f.id}`); } },
       h('b', {}, f.name), h('span', { className: 'ext' }, f.ext.slice(0, 3).map((e) => `.${e}`).join(' ') || 'no extension'), h('small', {}, f.id === S.source ? `Same format as this file. ${f.usedBy}` : f.usedBy)))),
-    optError && note(optError, 'err'), lacking && note(`This format needs the console keys for ${lacking.name}. SaveSwap does not come with them.`), lacking && keysButton(),
+    optError && note(optError, 'err'), lacking && note(lacksText(lacking)), aim?.signs && !aim.signs() && note(UNSIGNED), (lacking || (aim?.signs && !aim.signs())) && keysButton(),
     h('div', { className: 'opts' }, opts.map(field)),
     h('div', { className: 'go' }, h('label', { className: 'f' }, h('span', {}, 'File name (match your game’s file name)'), h('input', { type: 'text', id: 'outname', value: S.outName, oninput: (e) => { S.outName = e.target.value; } })),
       h('button', { className: 'primary', id: 'go', disabled: !S.target || !!optError || !!lacking, onclick: doConvert }, 'Convert and save')), lastResult());
@@ -524,7 +532,7 @@ function guideView() {
     h('p', {}, 'Conversions only happen inside one console’s table, between formats that hold the same kind of save.'),
     h('p', {}, 'An extension does not say what is inside. RetroArch names nearly every save .srm, most other emulators use .sav, and both are usually the same raw data. The app checks size and contents instead.'),
     h('p', {}, 'Byte order matters for N64 SRAM and FlashRAM: cartridge dumps and most emulators store each group of 4 bytes in opposite order. EEPROM and Controller Pak saves are never swapped.'),
-    CONSOLES.map((s) => h('section', {}, h('h3', {}, s.name), h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['Format', 'Extensions', 'Used by', 'Holds'].map((t) => h('th', {}, t)))), h('tbody', {}, formatsOf(s, getSystem(s.id)).map((f) => h('tr', {}, h('td', {}, f.name, f.readOnly || f.writeOnly ? h('div', { className: 'small dim' }, f.readOnly ? `Read only. ${f.readOnly}` : `Write only. ${f.writeOnly}`) : null), h('td', { className: 'ext' }, f.ext.map((e) => `.${e}`).join(' ') || 'none'), h('td', { className: 'small' }, f.usedBy), h('td', { className: 'small' }, [...new Set(f.carries.map((k) => getSystem(s.id).parts[k].replace(/ \d$/, '')))].join(', '))))))))));
+    CONSOLES.map((s) => h('details', { className: 'con' }, h('summary', {}, h('h3', {}, s.name), h('span', { className: 'small dim' }, `${formatsOf(s, getSystem(s.id)).length} ${formatsOf(s, getSystem(s.id)).length === 1 ? 'format' : 'formats'}`)), h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['Format', 'Extensions', 'Used by', 'Holds'].map((t) => h('th', {}, t)))), h('tbody', {}, formatsOf(s, getSystem(s.id)).map((f) => h('tr', {}, h('td', {}, f.name, f.readOnly || f.writeOnly ? h('div', { className: 'small dim' }, f.readOnly ? `Read only. ${f.readOnly}` : `Write only. ${f.writeOnly}`) : null), h('td', { className: 'ext' }, f.ext.map((e) => `.${e}`).join(' ') || 'none'), h('td', { className: 'small' }, f.usedBy), h('td', { className: 'small' }, [...new Set(f.carries.map((k) => getSystem(s.id).parts[k].replace(/ \d$/, '')))].join(', '))))))))));
 }
 
 // ---------- frame ----------
@@ -539,6 +547,7 @@ function render(focusId) {
   if ($('hex')) { if (same && scroll) $('hex').scrollTop = scroll; paint(); }
 }
 document.querySelectorAll('[role=tab]').forEach((t) => t.addEventListener('click', () => { S.view = t.dataset.view; $('toast').classList.remove('on'); render(); }));
+$('theme').addEventListener('change', (e) => { setTheme(e.target.value); try { localStorage.setItem('theme', e.target.value); } catch { toast('The theme could not be stored, so choose it again next time.'); } }); setTheme(savedTheme());
 $('open').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', (e) => guarded(async () => { const list = [...e.target.files]; e.target.value = ''; const f = await readFiles(list); if (f.length) await openFiles(f); }));
 $('folder').addEventListener('change', (e) => guarded(async () => {

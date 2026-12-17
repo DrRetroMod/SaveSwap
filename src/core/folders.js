@@ -4,7 +4,8 @@ import { hasAt, hex } from './bytes.js';
 import { bad, choice, fileChoice, one, textChoice } from './kit.js';
 import { isZip, zipList, zipStore } from './codecs.js';
 import { isSfo, sfoText } from './psp.js';
-import { decryptFile, encryptFile, guarded, isPfd, pfdOpen, pfdSeal, ps3Keys, sfoSigned } from './ps3.js';
+import { decryptFile, encryptFile, guarded, isPfd, pfdKeys, pfdOpen, pfdSeal, ps3Keys, sfoSigned } from './ps3.js';
+import { has, secret } from './keys.js';
 import { isStfs, metaName, stfsRead } from './xbox.js';
 
 /** Facts about a save that are not files: title ID, account, key. Kept under a symbol so it never shows up as a file. */
@@ -151,30 +152,31 @@ const keyInput = { id: 'key', label: 'Game key', need: true, text: true, hint: P
 const ps3Root = async (b) => { const all = await open(b); return below(all, /^(?:.*\/)?(?=PARAM\.SFO$)/i, 'PS3 saves') || (all.some((f) => /^PARAM\.SFO$/i.test(f.name)) ? { prefix: '', files: all } : bad('A PS3 save folder always has a PARAM.SFO file. None was found here.')); };
 const find = (files, name) => files.find((f) => f.name.toUpperCase() === name)?.data;
 const ps3Info = (files, prefix) => { const sfo = find(files, 'PARAM.SFO'); return { dir: sfoText(sfo, 'SAVEDATA_DIRECTORY') || prefix.split('/').slice(-2)[0] || 'SAVE', title: [sfoText(sfo, 'TITLE'), sfoText(sfo, 'SUB_TITLE')].filter(Boolean).join(', ').replace(/\s+/g, ' ') }; };
+const lockedIn = (pfd, files) => guarded(pfd).filter((e) => find(files, e.name.toUpperCase())?.length);
 const ps3 = system('ps3', 'Sony PlayStation 3', [
   folder({
-    id: 'console', name: 'PS3 save (protected)', keys: 'ps3', usedBy: 'PS3 (PS3/SAVEDATA on a USB stick), Apollo Save Tool', kind: 'Console save', path: /(^|\/)PARAM\.PFD$/i, score: 96, inputs: [keyInput],
+    id: 'console', name: 'PS3 save (protected)', keys: 'ps3', keyIds: (p, o = {}) => { const raw = p[INFO]?.pfd || o.pfd; return raw && isPfd(raw) && lockedIn(pfdOpen(raw), filesOf(p)).length ? pfdKeys(raw) : []; }, usedBy: 'PS3 (PS3/SAVEDATA on a USB stick), Apollo Save Tool', kind: 'Console save', path: /(^|\/)PARAM\.PFD$/i, score: 96, inputs: [keyInput],
     async read(b, ctx = {}) {
       const r = await ps3Root(b); const raw = find(r.files, 'PARAM.PFD') || bad('This save has no PARAM.PFD, so it is not protected. Choose “RPCS3 save”.'); const pfd = pfdOpen(raw); const info = ps3Info(r.files, r.prefix); const id = info.dir.slice(0, 9);
-      const locked = guarded(pfd).filter((e) => find(r.files, e.name.toUpperCase())?.length); const keys = ps3Keys(ctx.key, id); const used = {}; const tails = {}; const plain = new Map();
+      const locked = lockedIn(pfd, r.files); if (locked.length) secret('ps3wrap'); const keys = ps3Keys(ctx.key, id); const used = {}; const tails = {}; const plain = new Map();
       if (locked.length && !keys.length) bad(`${info.title || id}: this save is encrypted. Add the key for ${id} below to open it.`);
       for (const e of locked) { const file = find(r.files, e.name.toUpperCase()); const d = decryptFile(pfd, e, keys, file); if (!d) bad(`This key does not fit ${e.name}. Every game, and sometimes every file, has its own.`); plain.set(e.name.toUpperCase(), d.data); used[e.name.toUpperCase()] = d.id; tails[e.name.toUpperCase()] = d.tail; }
-      return result(r.files.filter((f) => f.name.toUpperCase() !== 'PARAM.PFD').map((f) => ({ name: f.name, data: plain.get(f.name.toUpperCase()) || f.data })), { ...info, pfd: raw, keys: used, tails }, [info.title && `Game: ${info.title}`, locked.length ? `Decrypted ${locked.length} file${locked.length === 1 ? '' : 's'}. The checksums prove the key is right.` : 'No file in this save is encrypted.'].filter(Boolean));
+      return result(r.files.filter((f) => f.name.toUpperCase() !== 'PARAM.PFD').map((f) => ({ name: f.name, data: plain.get(f.name.toUpperCase()) || f.data })), { ...info, pfd: raw, keys: used, tails }, [info.title && `Game: ${info.title}`, locked.length ? `Decrypted ${locked.length} file${locked.length === 1 ? '' : 's'}. The checksums prove the key is right.` : 'No file in this save is encrypted, so no key was needed.', !pfd.checked && 'The checksum of PARAM.PFD was not checked, because that needs a console key.'].filter(Boolean));
     },
     options: (p) => (p[INFO]?.pfd ? [] : [fileChoice('pfd', 'PARAM.PFD from this game’s save on your PS3', 'Save once in the game on your PS3 and copy that save to a USB stick. Its PARAM.PFD is needed as a base.'), { ...fileChoice('key', 'Game key', PS3_HINT), text: true }]),
     write(p, o) {
       const info = p[INFO] || {}; const raw = info.pfd || o.pfd || bad('Add a PARAM.PFD from this game first.'); const pfd = pfdOpen(raw); const files = filesOf(p); const sfo = find(files, 'PARAM.SFO') || bad('PARAM.SFO is missing from this save.');
-      if (!sfoSigned(pfd, sfo)) bad('This PARAM.SFO is not the one that PARAM.PFD was made for. Use the PARAM.SFO and PARAM.PFD from the same PS3 save.');
+      const notes = []; if (!has('ps3sfo')) notes.push('SaveSwap could not check that PARAM.SFO and PARAM.PFD belong together, because that needs a console key. Use both from the same PS3 save.'); else if (!sfoSigned(pfd, sfo)) bad('This PARAM.SFO is not the one that PARAM.PFD was made for. Use the PARAM.SFO and PARAM.PFD from the same PS3 save.');
       const keys = info.keys ? [] : ps3Keys(o.key, (info.dir || '').slice(0, 9)); const names = guarded(pfd); const out = files.map((f) => {
         const e = names.find((x) => x.name.toUpperCase() === f.name.toUpperCase()); if (!e || !f.data.length) return f;
         const id = info.keys?.[f.name.toUpperCase()] || (keys.length === 1 ? keys[0] : bad(keys.length ? 'This key list has several keys for this game. Type the one for this save.' : 'Add the game key first.')); return { name: f.name, data: encryptFile(pfd, e, id, f.data, info.tails?.[f.name.toUpperCase()]) };
       });
-      return pack(out, `PS3/SAVEDATA/${info.dir}/`, ['This keeps the signature of the PS3 account it came from, so it goes back to that same account. For another account or console, resign it with Apollo Save Tool on the PS3.'], [{ name: `PS3/SAVEDATA/${info.dir}/PARAM.PFD`, data: pfdSeal(pfd) }]);
+      return pack(out, `PS3/SAVEDATA/${info.dir}/`, ['This keeps the signature of the PS3 account it came from, so it goes back to that same account. For another account or console, resign it with Apollo Save Tool on the PS3.', ...notes], [{ name: `PS3/SAVEDATA/${info.dir}/PARAM.PFD`, data: lockedIn(pfd, files).length ? pfdSeal(pfd) : raw }]);
     },
   }),
   folder({
     id: 'rpcs3', name: 'RPCS3 save (not protected)', usedBy: 'RPCS3 (dev_hdd0/home/00000001/savedata), save editors', kind: 'Emulator', path: /(^|\/)(B[CL][A-Z]{2}|NP[A-Z]{2}|MRTC)\d{5}[^/]*\/PARAM\.SFO$/i, score: 80,
-    async read(b) { const r = await ps3Root(b); if (find(r.files, 'PARAM.PFD') && isPfd(find(r.files, 'PARAM.PFD'))) bad('This save comes from a PS3 and is encrypted. Choose “PS3 save (protected)”.'); const info = ps3Info(r.files, r.prefix); return result(r.files, info, info.title ? [`Game: ${info.title}`] : []); },
+    async read(b) { const r = await ps3Root(b); const raw = find(r.files, 'PARAM.PFD'); if (raw && isPfd(raw) && lockedIn(pfdOpen(raw), r.files).length) bad('This save comes from a PS3 and is locked. Choose “PS3 save (protected)”. If you already unlocked it with another tool, take PARAM.PFD out of the folder first.'); const info = ps3Info(r.files, r.prefix); return result(r.files.filter((f) => f.name.toUpperCase() !== 'PARAM.PFD'), raw ? { ...info, pfd: raw } : info, info.title ? [`Game: ${info.title}`] : []); },
     write: (p) => pack(filesOf(p), `${p[INFO]?.dir || 'SAVE'}/`, ['Copy this folder into RPCS3’s dev_hdd0/home/00000001/savedata.']),
   }),
 ]);

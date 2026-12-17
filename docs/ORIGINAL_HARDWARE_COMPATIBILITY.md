@@ -155,12 +155,12 @@ Dumpers, flash cartridges, memory card readers, cheat devices, FPGA consoles and
 | Terraonion Mega SD (current firmware) | Sega Genesis / Mega Drive / 32X | Mega SD | Read and write | Made-up saves, real files |
 | Turbo EverDrive | NEC PC Engine / TurboGrafx-16, with CD | Backup RAM (2 KB) | Read and write | Made-up saves only |
 | uLaunchELF | Sony PlayStation 2 | EMS single save | Read and write | Made-up saves, real files |
-| Virtual Console games on Wii (data.bin on an SD card) | NEC PC Engine / TurboGrafx-16, with CD | Wii Virtual Console | Read only | Made-up saves, real files |
-| Virtual Console games on Wii (data.bin on an SD card) | Nintendo 64 | Wii Virtual Console | Read only | Made-up saves, real files |
-| Virtual Console games on Wii (data.bin on an SD card) | Nintendo Entertainment System (NES) / Famicom | Wii Virtual Console | Read only | Made-up saves, real files |
-| Virtual Console games on Wii (data.bin on an SD card) | Nintendo Super NES (SNES) / Super Famicom | Wii Virtual Console | Read only | Made-up saves only |
-| Virtual Console games on Wii (data.bin on an SD card) | Sega Genesis / Mega Drive / 32X | Wii Virtual Console | Read only | Made-up saves, real files |
-| Virtual Console games on Wii (data.bin on an SD card) | Sega Master System / Game Gear | Wii Virtual Console | Read only | Made-up saves, real files |
+| Virtual Console games on Wii (data.bin on an SD card or the save files in Dolphin’s Wii folder) | NEC PC Engine / TurboGrafx-16, with CD | Wii Virtual Console | Read only | Made-up saves, real files |
+| Virtual Console games on Wii (data.bin on an SD card or the save files in Dolphin’s Wii folder) | Nintendo 64 | Wii Virtual Console | Read only | Made-up saves, real files |
+| Virtual Console games on Wii (data.bin on an SD card or the save files in Dolphin’s Wii folder) | Nintendo Entertainment System (NES) / Famicom | Wii Virtual Console | Read only | Made-up saves, real files |
+| Virtual Console games on Wii (data.bin on an SD card or the save files in Dolphin’s Wii folder) | Nintendo Super NES (SNES) / Super Famicom | Wii Virtual Console | Read only | Made-up saves only |
+| Virtual Console games on Wii (data.bin on an SD card or the save files in Dolphin’s Wii folder) | Sega Genesis / Mega Drive / 32X | Wii Virtual Console | Read only | Made-up saves, real files |
+| Virtual Console games on Wii (data.bin on an SD card or the save files in Dolphin’s Wii folder) | Sega Master System / Game Gear | Wii Virtual Console | Read only | Made-up saves, real files |
 | VMU dumps | Sega Dreamcast | VMU image | Read and write | Made-up saves, real files |
 | VMU Explorer | Sega Dreamcast | VMS + VMI pair | Read and write | Made-up saves, real files |
 | Wii (private/wii/title/…/data.bin) | Nintendo Wii | Wii SD card save | Read only | Made-up saves only |

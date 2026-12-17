@@ -15,6 +15,7 @@ import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import android.provider.OpenableColumns;
 import android.util.Base64;
+import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
@@ -44,7 +45,7 @@ public class Main extends Activity {
     ValueCallback<Uri[]> chooser;
     int saveId; byte[] saveData;
     final List<String> names = new ArrayList<>(); final List<byte[]> datas = new ArrayList<>();
-    boolean ready; Intent first; Update update;
+    boolean ready; Intent first; Update update; FrameLayout root;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -81,7 +82,7 @@ public class Main extends Activity {
                 return true;
             }
         });
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(getColor(R.color.frame));
         root.addView(web);
         root.setOnApplyWindowInsetsListener((v, in) -> {
@@ -113,6 +114,7 @@ public class Main extends Activity {
         @JavascriptInterface public void copy(String text) {
             runOnUiThread(() -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("SaveSwap", text)));
         }
+        @JavascriptInterface public void theme(String mode) { runOnUiThread(() -> frame(mode)); }
         @JavascriptInterface public void update(int id, String name) {
             new Thread(() -> { String answer = JSONObject.quote(update.run(name)); runOnUiThread(() -> web.evaluateJavascript("androidAnswer(" + id + "," + answer + ")", null)); }).start();
         }
@@ -121,6 +123,13 @@ public class Main extends Activity {
         @JavascriptInterface public String data(int i) { synchronized (names) { return Base64.encodeToString(datas.get(i), Base64.NO_WRAP); } }
         @JavascriptInterface public void clear() { synchronized (names) { names.clear(); datas.clear(); } }
         @JavascriptInterface public void ready(boolean works) { runOnUiThread(() -> { if (!update.shown(works)) { web.loadUrl(PAGE); return; } ready = true; if (first != null) { receive(first); first = null; } }); }
+    }
+    /** Colors the strips around the page to match the theme chosen in it. */
+    void frame(String mode) {
+        boolean night = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        boolean dark = "dark".equals(mode) || (night && !"light".equals(mode)); int c = dark ? 0xFF26252B : 0xFFF4F3F0;
+        root.setBackgroundColor(c); web.setBackgroundColor(c); getWindow().setStatusBarColor(c); getWindow().setNavigationBarColor(dark ? c : 0xFF000000);
+        View v = getWindow().getDecorView(); int on = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR; v.setSystemUiVisibility(dark ? v.getSystemUiVisibility() & ~on : v.getSystemUiVisibility() | on);
     }
     void saved(boolean ok) { saveData = null; web.evaluateJavascript("androidSaved(" + saveId + "," + ok + ")", null); }
 

@@ -28,13 +28,13 @@ const sfoTitle = (s) => [psp.sfoText(s, 'TITLE'), psp.sfoText(s, 'SAVEDATA_TITLE
 const SFO_HINT = 'PARAM.SFO from the same save folder. It proves the key is right and is needed to encrypt again.';
 const pspSystem = simple('psp', 'Sony PlayStation Portable (PSP)', { data: 'Game save data', sfo: 'PARAM.SFO' }, [
   {
-    id: 'enc', name: 'Encrypted save (as on the console)', keys: 'psp', ext: ['bin'], usedBy: 'PSP, PS Vita (PSP games and Adrenaline), PPSSPP', kind: 'Console save', carries: ['data'], detect: () => 0,
+    id: 'enc', name: 'Encrypted save (as on the console)', keys: 'psp', keyIds: (p, o = {}) => psp.pspWriteKeys(p.sfo || o.sfo), ext: ['bin'], usedBy: 'PSP, PS Vita (PSP games and Adrenaline), PPSSPP', kind: 'Console save', carries: ['data'], detect: () => 0,
     inputs: [{ id: 'sfo', label: 'PARAM.SFO', hint: SFO_HINT, match: /\.sfo$/i }, { id: 'key', label: 'Game key', text: true, hint: '16 bytes, from a key list or the SGKeyDumper homebrew. The oldest games need none.', match: /key.*\.(bin|key)$|gamekey/i }],
     read(b, ctx = {}) {
       if (psp.isSfo(b)) bad('This is PARAM.SFO. Open the save’s data file (often DATA.BIN) instead, and add PARAM.SFO next to it.');
       if (ctx.sfo) psp.sfoField(ctx.sfo, 'TITLE');
       const r = psp.pspDecrypt(b, ctx); const t = ctx.sfo ? sfoTitle(ctx.sfo) : '';
-      return { parts: { data: r.data, ...(ctx.sfo && { sfo: ctx.sfo }) }, notes: [...(t ? [`Game: ${t}`] : []), r.proven ? 'The checksum in PARAM.SFO matches, so the key is right.' : 'The key could not be checked against PARAM.SFO. Look at the data under Edit: a right key shows structure, a wrong one only noise.'] };
+      return { parts: { data: r.data, ...(ctx.sfo && { sfo: ctx.sfo }) }, notes: [...(t ? [`Game: ${t}`] : []), r.plain ? 'This save is not encrypted, so no key was needed.' : r.proven ? 'The checksum in PARAM.SFO matches, so the key is right.' : 'The key could not be checked against PARAM.SFO. Look at the data under Edit: a right key shows structure, a wrong one only noise.'] };
     },
     options: (p) => [...(p.sfo ? [] : [fileChoice('sfo', 'PARAM.SFO', SFO_HINT)]), { ...fileChoice('key', 'Game key', '16-byte key file, or type 32 hex digits.'), text: true }, textChoice('inner', 'File name inside the save folder', p.sfo ? listed(p.sfo)[0] || 'DATA.BIN' : 'DATA.BIN')],
     write(p, o) {

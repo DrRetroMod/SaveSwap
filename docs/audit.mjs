@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { SYSTEMS_AZ as SYSTEMS } from '../src/core/systems.js';
 import { ADDED, COMMITS, CROSS, LICENCES, SAMPLE, SOURCES } from './evidence.mjs';
+import { KEY_GROUPS } from '../src/core/keys.js';
 import { CONSOLES, formatsOf } from '../src/core/consoles.js';
 
 const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
@@ -160,7 +161,8 @@ ${all.filter((x) => x.f.readOnly && !isState(x.f)).map((x) => `- **${x.s.name}, 
 ## Protected saves
 
 - PS Vita, PS4 and Switch saves must be decrypted on the console first. PS5, Xbox One and newer are not supported.
-- These need console keys, which do not come with the app: ${all.filter((x) => x.f.keys).map((x) => `${x.s.name} “${x.f.name}”`).join(', ')}. Opening \`.vmp\` and \`.psv\` files works without. Add your own key file under Formats, Console keys.
+- These can use console keys, which do not come with the app: ${all.filter((x) => x.f.keys).map((x) => `${x.s.name} “${x.f.name}”`).join(', ')}. [FORMATS.md](FORMATS.md#formats-that-can-use-console-keys) says what works without them.
+- Without console keys, \`.vmp\` and \`.psv\` files are written without a signature. A console refuses them until they are signed, for example with Apollo Save Tool.
 - PS3 and many PSP saves also need the game’s own key.
 
 ## Other
@@ -223,5 +225,5 @@ const listed = (c) => ({ formats: formatsOf(c, SYSTEMS.find((s) => s.id === c.id
 const types = (s) => s.formats.map((f) => `${f.name}${f.ext.length ? ` (${f.ext.slice(0, 4).map((e) => `.${e}`).join(', ')})` : ''}${f.readOnly ? ' ¹' : f.writeOnly ? ' ²' : ''}${f.keys ? ' ³' : ''}`).join(' · ');
 const projects = Object.keys(COMMITS).map((r) => `[${r.split('/')[1]}](https://github.com/${r})${LICENCES[r] ? ` (${LICENCES[r]})` : ''}`).join(', ');
 const fill = (t, a, b, body) => { const i = t.indexOf(a); const j = t.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`README.md has no ${a}`); return `${t.slice(0, i + a.length)}\n${body}\n${t.slice(j)}`; };
-writeFileSync(new URL('../README.md', import.meta.url), fill(fill(readme, start, end, `${CONSOLES.length} consoles and ${all.length} save types, in alphabetical order by company. Some consoles share save types.\n\n${table(['Console', 'Save types'], CONSOLES.map((c) => [`**${c.name}**`, types(listed(c))]))}\n¹ Can be opened but not written. ² Can be written but not opened. ³ Needs [console keys](#console-keys).`), '<!-- projects -->', '<!-- /projects -->', projects));
+writeFileSync(new URL('../README.md', import.meta.url), fill(fill(fill(readme, '<!-- keys: npm run docs -->', '<!-- /keys -->', table(['Format', 'Without keys'], KEY_GROUPS.map((g) => [`**${g.name}**`, g.without]))), start, end, `${CONSOLES.length} consoles and ${all.length} save types, in alphabetical order by company. Some consoles share save types.\n\n${table(['Console', 'Save types'], CONSOLES.map((c) => [`**${c.name}**`, types(listed(c))]))}\n¹ Can be opened but not written. ² Can be written but not opened. ³ Partly locked or signed: see [console keys](#console-keys) for what works without them.`), '<!-- projects -->', '<!-- /projects -->', projects));
 export const counts = { consoles: SYSTEMS.length, formats: all.length, pairs, soft: soft.length, hard: hard.length, sampled: all.filter(sampled).length, tests, projects: Object.keys(COMMITS).length };

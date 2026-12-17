@@ -1,5 +1,6 @@
 // Writes docs/FORMATS.md from the same registry the app uses, so the two cannot disagree.
 import { writeFileSync } from 'node:fs';
+import { KEY_GROUPS } from '../src/core/keys.js';
 import { SYSTEMS_AZ as SYSTEMS } from '../src/core/systems.js';
 import { counts } from './audit.mjs';
 
@@ -45,11 +46,15 @@ Very little. The same bytes travel under many names, so the app checks size, sig
 ## Formats by system
 
 ${SYSTEMS.map(table).join('\n')}
-## Formats that need console keys
+## Formats that can use console keys
 
-${SYSTEMS.flatMap((s) => s.formats.filter((f) => f.keys).map((f) => `- ${s.name}: ${f.name}`)).join('\n')}
+These are locked or signed with keys that belong to the console's maker, or to CodeBreaker. SaveSwap does not include them. You can add your own key file under Formats, Console keys.
 
-These are locked or signed with keys that belong to the console's maker, or to CodeBreaker. SaveSwap does not include them. Add your own key file under Formats, Console keys. Opening \`.vmp\` and \`.psv\` files works without keys.
+| Format | Without keys |
+|---|---|
+${KEY_GROUPS.map((g) => `| ${g.name} | ${g.without} |`).join('\n')}
+
+Some of the keys are only used for a check. SaveSwap skips such a check if its key is missing, and says so where it matters.
 
 ## Formats that need a second file
 

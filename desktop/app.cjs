@@ -1,6 +1,6 @@
 // A thin Electron window around the bundled page, for Windows and Linux. It adds the save panel,
 // opening a file given at launch, updates, and a check for unsaved edits. All save logic lives in the page.
-const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, session } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeTheme, session } = require('electron');
 const fs = require('node:fs'); const path = require('node:path'); const { pathToFileURL } = require('node:url');
 const update = require('./update.cjs');
 
@@ -23,6 +23,7 @@ ipcMain.handle('save', async (e, m) => {
   if (answer.canceled || !answer.filePath) return false;
   try { await fs.promises.writeFile(answer.filePath, Buffer.from(m.data, 'base64')); return true; } catch (err) { await dialog.showMessageBox(win, { type: 'error', message: `The file could not be saved. ${err.message}` }); return false; }
 });
+ipcMain.handle('theme', (e, mode) => { if (!fromPage(e) || !['system', 'light', 'dark'].includes(mode)) return false; nativeTheme.themeSource = mode; return true; });
 ipcMain.handle('copy', (e, text) => { if (!fromPage(e) || typeof text !== 'string') return false; clipboard.writeText(text); return true; });
 
 // ---------- updates ----------

@@ -11,7 +11,7 @@ version=$(node -p "require('./package.json').version"); code=$(node -p "'$versio
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" -c "Set :CFBundleVersion $code" "$app/Contents/Info.plist"
 for a in arm64 x86_64; do swiftc -O -target $a-apple-macos13.0 mac/Main.swift -o "$tmp/$a"; done
 lipo -create "$tmp/arm64" "$tmp/x86_64" -output "$app/Contents/MacOS/SaveSwap"
-swiftc mac/icon.swift -o "$tmp/icon" && "$tmp/icon" "$tmp/icon.png"
+node docs/logo.mjs "$tmp/icon.png"
 for s in 16 32 128 256 512; do
   sips -z $s $s "$tmp/icon.png" --out "$tmp/i.iconset/icon_${s}x${s}.png" >/dev/null
   sips -z $((s * 2)) $((s * 2)) "$tmp/icon.png" --out "$tmp/i.iconset/icon_${s}x${s}@2x.png" >/dev/null

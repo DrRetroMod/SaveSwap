@@ -30,7 +30,7 @@ export function detect(bytes, filename = '') {
   for (const system of SYSTEMS) {
     for (const format of system.formats) {
       if (format.writeOnly || (zip && !system.folder && system.id !== 'wii' && !format.zip)) continue;
-      const base = format.detect(bytes);
+      const base = format.detect(bytes, filename);
       const extHit = format.ext.includes(ext);
       if (base) list.push({ system: system.id, format: format.id, score: base + (extHit ? 15 : 0) });
       // Formats with no signature still win when the extension is unique to them.

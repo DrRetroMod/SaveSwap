@@ -13,7 +13,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
 
     func applicationDidFinishLaunching(_ note: Notification) {
         let config = WKWebViewConfiguration()
-        for name in ["save", "copy", "update"] { config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: name) }
+        for name in ["save", "copy", "update", "theme"] { config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: name) }
         web = WKWebView(frame: .zero, configuration: config)
         web.uiDelegate = self
         web.navigationDelegate = self
@@ -91,6 +91,10 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         if message.name == "copy", let text = message.body as? String {
             NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
+            return replyHandler(true, nil)
+        }
+        if message.name == "theme", let mode = message.body as? String {
+            NSApp.appearance = mode == "dark" ? NSAppearance(named: .darkAqua) : mode == "light" ? NSAppearance(named: .aqua) : nil
             return replyHandler(true, nil)
         }
         if message.name == "update", let command = message.body as? String {

@@ -1,6 +1,6 @@
 # Tests
 
-Run `npm test`. There are 80 tests. Every save in them is made up in code, so there are no game files in the project.
+Run `npm test`. There are 82 tests. Every save in them is made up in code, so there are no game files in the project.
 
 | Kind | What it covers |
 |---|---|
