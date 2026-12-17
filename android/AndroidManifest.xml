@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No permissions: the app has no internet access, and files are only reached through Android's own pickers. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.saveswap">
+  <application android:label="SaveSwap" android:icon="@mipmap/icon" android:theme="@style/App" android:allowBackup="false" android:largeHeap="true">
+    <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="application/*"/></intent-filter>
+      <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="content" android:mimeType="application/octet-stream"/></intent-filter>
+    </activity>
+  </application>
+</manifest>

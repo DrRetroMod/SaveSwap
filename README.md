@@ -35,6 +35,7 @@ Needs Node 22 or later. There is nothing to install.
 npm test         # run the tests
 npm run build    # dist/SaveSwap.html
 npm run mac      # the Mac app (needs the Xcode command line tools)
+npm run android  # the Android app (needs a JDK and the Android SDK)
 npm run docs     # regenerate the pages in docs/
 ```
 

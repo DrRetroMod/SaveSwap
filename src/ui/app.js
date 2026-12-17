@@ -138,6 +138,7 @@ async function saveFile(name, bytes) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
   return true;
 }
+const touch = matchMedia('(hover: none)').matches; // phones and tablets cannot drop files
 const copyText = async (t) => (window.webkit?.messageHandlers?.copy ? window.webkit.messageHandlers.copy.postMessage(t) : navigator.clipboard.writeText(t));
 async function saveAll(files, notes) {
   const done = [];
@@ -245,11 +246,11 @@ function convertView() {
   if (S.batch) return batchView();
   if (!S.file) {
     return h('div', { className: 'drop' },
-      h('div', { className: 'cart', onclick: () => $('file').click() }, h('div', { className: 'label' }, h('b', {}, 'Drop a save here'), h('span', { className: 'small' }, '.sav .srm .sra .eep .fla .mpk .mcr .ps2 .psu .vmp .gci .vms .dsv .bkr and more'))),
+      h('div', { className: 'cart', onclick: () => $('file').click() }, h('div', { className: 'label' }, h('b', {}, touch ? 'Open a save' : 'Drop a save here'), h('span', { className: 'small' }, '.sav .srm .sra .eep .fla .mpk .mcr .ps2 .psu .vmp .gci .vms .dsv .bkr and more'))),
       h('h2', {}, 'Move a save between consoles, flash carts and emulators'),
-      h('p', { style: 'margin:8px auto 18px' }, 'The app reads what is really inside the file and only offers formats that system uses. Your file stays on this computer, and the original is never changed.'),
+      h('p', { style: 'margin:8px auto 18px' }, 'The app reads what is really inside the file and only offers formats that system uses. Your file stays on this device, and the original is never changed.'),
       h('div', { className: 'bar center' }, h('button', { className: 'primary', onclick: () => $('file').click() }, 'Open save…'), h('button', { onclick: () => $('folder').click() }, 'Open folder…')),
-      h('p', { className: 'small dim', style: 'margin:14px auto 0' }, '3DS, Switch, Wii U, PS3, PS4, Vita and Xbox saves are folders. Drop the whole folder, or a zip of it. Drop several saves of one console to convert them together.'));
+      h('p', { className: 'small dim', style: 'margin:14px auto 0' }, `3DS, Switch, Wii U, PS3, PS4, Vita and Xbox saves are folders. ${touch ? 'Open' : 'Drop'} the whole folder, or a zip of it. ${touch ? 'Open' : 'Drop'} several saves of one console to convert them together.`));
   }
   const sys = S.system && getSystem(S.system);
   const likely = [...new Set(S.found.candidates.map((c) => c.system))];
