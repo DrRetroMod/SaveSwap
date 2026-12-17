@@ -228,7 +228,7 @@ function readIndex(b) {
   return out;
 }
 /** Characters the PS2 allows but Windows does not, replaced the way PCSX2 does it. */
-const cleanName = (n) => n.replace(/[\\%:|"<>]/g, '_').replace(/[ .]+$/, (x) => '_'.repeat(x.length));
+const cleanName = (n) => n.replace(/[\\/%:|"<>\x00-\x1f]/g, '_').replace(/[ .]+$/, (x) => '_'.repeat(x.length));
 export function ps2FromFolder(all) {
   const roots = all.filter((f) => f.name.split('/').pop() === ROOT); if (!roots.length) throw new SaveError('This is not a PCSX2 folder memory card: “_pcsx2_superblock” is missing.');
   if (roots.length > 1) throw new SaveError(`This folder holds ${roots.length} memory cards. Open one of them at a time.`);

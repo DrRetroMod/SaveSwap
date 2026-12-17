@@ -10,7 +10,10 @@ import { isSarooCart, sarooCartBuild, sarooCartList, scdBuild, scdList } from '.
 import { aesCbc, packLzari, sha256, unLzari, unLzo, lzo, zipList, zipStore } from '../src/core/codecs.js';
 import { diff, findAll, patchApply, patchText, sums, toBytes } from '../src/core/edit.js';
 import { pspDecrypt, sfoCheck } from '../src/core/psp.js';
-import { convert, detect, read, targets, unwrap, write } from '../src/core/convert.js';
+import { convert, detect, optionsFor, read, targets, unwrap, verify, write } from '../src/core/convert.js';
+import { commonSystems, convertMany, inspect } from '../src/core/batch.js';
+import { buildReport, reportText } from '../src/core/report.js';
+import { foreignState } from '../src/core/refuse.js';
 import { INFO } from '../src/core/folders.js';
 import { guarded, pfdOpen, pfdSeal } from '../src/core/ps3.js';
 import { isDisk, stfsRead, xboxSaves } from '../src/core/xbox.js';
@@ -86,6 +89,7 @@ for (const sys of SYSTEMS.filter((x) => !x.folder)) {
       for (const f of list) {
         const { files } = await write(sys.id, f.id, parts, OPTS, 'game');
         for (const file of files) assert.ok(file.bytes.length && (!f.ext.length || f.ext.concat(['PSV', 'BUP', 'VMI', 'VMS', 'BIN', 'SFO']).includes(file.name.split('.').pop())), `${f.id} ${file.name}`);
+        const opts = { ...OPTS, ...Object.fromEntries(optionsFor(sys.id, f.id, parts).filter((o) => o.id === 'entry').map((o) => [o.id, o.value])) }; const done = await write(sys.id, f.id, parts, opts, 'game'); const check = await verify(sys.id, f.id, parts, done, opts); assert.notEqual(check.level, 'differs', `${sys.id}/${f.id}: ${check.text}`);
         if (f.writeOnly) continue;
         const { bytes } = f.zip ? files[0] : await unwrap(files[0].bytes);
         if (sys.id !== 'psp') assert.ok(sys.formats.some((x) => !x.writeOnly && x.detect(bytes) > 0), `${sys.id}/${f.id} is recognized`);
@@ -251,7 +255,7 @@ test('3DS, Switch and Wii U folders are recognized and convert both ways', async
   const p = (await read(tree(cases[4][2]), 'wiiu', 'cemu')).parts; const w = await write('wiiu', 'savemii', p, await defaults('wiiu', 'savemii', p, { to: '80000007' }), 'g');
   sameParts((await read(w.files[0].bytes, 'wiiu', 'savemii')).parts, { 'common/a': one1, '80000007/b': two }, 'account renamed');
   const sub = (await write('3ds', 'files', { 'only/x': one1 }, {}, 'n')).files[0].bytes; sameParts((await read(sub, '3ds', 'files')).parts, { 'only/x': one1 }, 'a single subfolder is kept');
-  await assert.rejects(read(tree({ 'a/../../b': one1, c: two }), '3ds', 'files'), /unsafe/);
+  const sly = tree({ 'a/xx/xx/b': one1, c: two }); for (let i = 0; i < sly.length - 1; i += 1) if (sly[i] === 0x78 && sly[i + 1] === 0x78 && sly[i - 1] === 0x2f) sly.fill(0x2e, i, i + 2); await assert.rejects(read(sly, '3ds', 'files'), /unsafe/);
   await assert.rejects(write('switch', 'yuzu', { main: one1 }, { tid: '12', user: Z }, 'n'), /16 hex digits/);
 });
 
@@ -346,7 +350,7 @@ test('disk patches: IPS and UPS', () => {
 });
 test('Famicom disk patches need the right disk', async () => { await assert.rejects(write('fds', 'ips', { disk: fdsDisk }, {}, 'x'), /original .fds/); await assert.rejects(write('fds', 'ips', { disk: fdsDisk.slice(0, 65500) }, { disk }, 'x'), /different size/); });
 test('Neo Geo Pocket: block lists fit each emulator, and a whole chip gives the save back', async () => {
-  const flash = ngpSave([[0x210000, 0x10000]]); const m = ngpBlocks(await out1('ngp', 'flash', { flash })); assert.deepEqual(m.map((x) => [x.at, x.data.length]), [[0x210000, 32768], [0x218000, 32768]]);
+  const flash = ngpSave([[0x210000, 0x10000]]); const m = ngpBlocks(await out1('ngp', 'flash', { flash })); assert.deepEqual(m.map((x) => [x.at, x.data.length]), [[0x210000, 32768], [0x218000, 32768]]); assert.equal((await verify('ngp', 'flash', { flash }, await write('ngp', 'flash', { flash }, {}, 'x'))).level, 'same');
   const r = ngpBlocks(await out1('ngp', 'race', { flash: ngpSave([[0x20f000, 0x2000]]) })); assert.deepEqual(r.map((x) => [x.at, x.data.length]), [[0x20f000, 0x1000], [0x210000, 0x1000]]);
   const chip = await out1('ngp', 'chip', { flash }); assert.equal(chip.length, 524288); const back = (await parts1(chip, 'ngp', 'chip', { rom })).flash; assert.ok(same(await out1('ngp', 'chip', { flash: back }), chip));
   await assert.rejects(read(chip, 'ngp', 'chip'), /ROM first/); await assert.rejects(read(chip, 'ngp', 'chip', { rom: noise(65536) }), /does not belong/); const cut = flash.slice(0, 5000); put32(cut, 4, 5000, true); await assert.rejects(write('ngp', 'flash', { flash: cut }, {}, 'x'), /damaged/);
@@ -389,3 +393,54 @@ test('Neo Geo: byte order, MiSTer and FinalBurn Neo', async () => {
 });
 test('PC Engine Memory Base 128 travels with the backup RAM', async () => { const p = { sram: pce, mb128: noise(131072) }; const m = await out1('pce', 'mister', p); assert.equal(m.length, 133120); assert.equal(detect(m, 'x.sav').certain, true); assert.match((await write('pce', 'raw', p, {}, 'x')).notes.join(), /Memory Base 128/); });
 test('PicoDrive Sega CD file with RAM cartridge', async () => { const p = { internal: scd, cart: put(scdBlank(65536), 64, noise(5000)) }; const b = await out1('scd', 'pico', p); assert.equal(b.length, 73728); assert.equal(detect(b, 'x.srm').candidates[0].format, 'pico'); });
+
+// ---------- PS Vita and PS4 folders ----------
+const makeSfo = (fields) => { // a small PARAM.SFO with text fields
+  const keys = Object.keys(fields); const names = ascii(keys.map((k) => `${k}\0`).join('')); const pad = filled(-names.length & 3); const head = filled(20 + keys.length * 16); put(head, 0, '\0PSF'); put32(head, 4, 0x101, true); put32(head, 8, head.length, true); put32(head, 12, head.length + names.length + pad.length, true); put32(head, 16, keys.length, true);
+  let k = 0; keys.forEach((n, i) => { const o = 20 + i * 16; put16(head, o, k, true); put16(head, o + 2, 0x204, true); put32(head, o + 4, fields[n].length + 1, true); put32(head, o + 8, 64, true); put32(head, o + 12, i * 64, true); k += n.length + 1; }); return concat(head, names, pad, ...keys.map((n) => put(filled(64), 0, fields[n])));
+};
+test('PS Vita and PS4 folders are recognized and convert both ways; encrypted ones are refused', async () => {
+  const body = [{ name: 'sce_sys/param.sfo', data: makeSfo({ TITLE: 'Made up' }) }, { name: 'sce_sys/keystone', data: noise(96) }, { name: 'data/slot0.bin', data: noise(700) }]; const at = (root, list) => zipStore(list.map((f) => ({ name: root + f.name, data: f.data })));
+  const v = at('ux0/user/00/savedata/PCSE00001/', body); assert.deepEqual([detect(v, 'a.zip').candidates[0].system, detect(v, 'a.zip').candidates[0].format], ['vita', 'vita3k']); const p = (await read(v, 'vita', 'vita3k')).parts; assert.equal(p[INFO].id, 'PCSE00001');
+  const a = (await write('vita', 'apollo', p, {}, 'x')).files[0].bytes; assert.equal(zipList(a)[0].name, 'data/savegames/PCSE00001_PCSE00001/sce_sys/param.sfo'); assert.equal(detect(a, 'a.zip').candidates[0].format, 'apollo'); const back = (await read(a, 'vita', 'apollo')).parts; assert.ok(Object.keys(p).every((k) => same(p[k], back[k])));
+  await assert.rejects(read(at('user/00/savedata/PCSE00001/', [...body, { name: 'sce_pfs/files.db', data: noise(9) }]), 'vita', 'vita3k'), /still encrypted/); await assert.rejects(write('vita', 'vita3k', p, { tid: 'nope' }, 'x'), /game’s ID/);
+  const four = [{ name: 'sce_sys/param.sfo', data: makeSfo({ MAINTITLE: 'Made up', SAVEDATA_DIRECTORY: 'SAVE01', TITLE_ID: 'CUSA00001' }) }, body[2]]; const s4 = at('PS4/APOLLO/1a2b3c4d_CUSA00001_SAVE01/', four); assert.equal(detect(s4, 'a.zip').candidates[0].system, 'ps4'); const r4 = await read(s4, 'ps4', 'apollo'); assert.match(r4.notes[0], /Made up/);
+  const shad = (await write('ps4', 'shadps4', r4.parts, {}, 'x')).files[0].bytes; assert.equal(zipList(shad)[0].name, 'home/1000/savedata/CUSA00001/SAVE01/sce_sys/param.sfo'); assert.equal(detect(shad, 'a.zip').candidates[0].format, 'shadps4');
+  await assert.rejects(read(zipStore([{ name: 'PS4/SAVEDATA/0123456789abcdef/CUSA00001/SAVE01.bin', data: noise(96) }]), 'ps4', 'apollo'), /still encrypted/);
+});
+
+// ---------- safety: limits, checks, reports, batches ----------
+test('zip files: damage, wrong sizes and unsafe names are refused', async () => {
+  const z = zipStore([{ name: 'a.sav', data: noise(100) }]); const hurt = z.slice(); hurt[40] ^= 1; await assert.rejects(unwrap(hurt), /damaged/);
+  assert.throws(() => zipStore([{ name: '../x', data: noise(4) }]), /unsafe/); assert.throws(() => zipStore([{ name: '/x', data: noise(4) }]), /unsafe/);
+  const { inflate } = await import('../src/core/bytes.js'); const bomb = await deflate(filled(3 << 20)); await assert.rejects(inflate(bomb, 'deflate', 1 << 20), /far more data/); assert.equal((await inflate(bomb)).length, 3 << 20);
+});
+test('the check after writing notices a changed save', async () => {
+  const p = { sram: noise(8192) }; const r = await write('snes', 'raw', p, {}, 'x'); assert.equal((await verify('snes', 'raw', p, r)).level, 'same'); r.files[0].bytes = r.files[0].bytes.slice(); r.files[0].bytes[5] ^= 1; assert.equal((await verify('snes', 'raw', p, r)).level, 'differs');
+  const c = { card: ps1Build([ps1Save('BESLES-00001A', 1, 1), ps1Save('BESLES-00002B', 1, 2)]) }; const one2 = await write('ps1', 'raw', c, {}, 'x'); one2.files[0].bytes = ps1Build([ps1Save('BESLES-00001A', 1, 1)]); assert.match((await verify('ps1', 'raw', c, one2)).text, /1 of 2/);
+  const big = await write('snes', 'raw', p, { size: 32768 }, 'x'); assert.equal((await verify('snes', 'raw', p, big, { size: 32768 })).level, 'padded'); const z = await write('snes', 'raw', p, { rzip: 'on' }, 'x'); assert.equal((await verify('snes', 'raw', p, z, { rzip: 'on' })).level, 'same');
+});
+test('the report has both hashes, what was left out, and no secret key', async () => {
+  const bytes = concat(noise(8192), gbTime); const src = await read(bytes, 'gb', 'rtc48'); const result = await write('gb', 'raw', src.parts, {}, 'game'); result.check = await verify('gb', 'raw', src.parts, result);
+  const r = await buildReport({ version: '9', source: { name: 'game.sav', bytes }, system: 'gb', from: 'rtc48', to: 'raw', opts: { key: 'secret', size: 8192 }, result }); const { createHash } = await import('node:crypto'); const want = (b) => createHash('sha256').update(b).digest('hex');
+  assert.equal(r.source.sha256, want(bytes)); assert.equal(r.target.files[0].sha256, want(result.files[0].bytes)); assert.deepEqual(r.leftOut, ['Real-time clock']); const t = reportText(r); assert.match(t, /Left out: Real-time clock/); assert.ok(!JSON.stringify(r).includes('secret'));
+});
+test('several saves convert together, and every problem is listed', async () => {
+  const files = await Promise.all([{ name: 'A.sav', bytes: noise(32768) }, { name: 'a.sav', bytes: noise(32768, 2) }, { name: 'bad.sav', bytes: noise(77) }].map(inspect)); assert.ok(commonSystems(files.slice(0, 2)).includes('gb'));
+  const r = await convertMany(files, 'gb', 'raw', { extras: [{ name: 'A.rtc', bytes: filled(3) }] }); assert.equal(r.files.length, 0); assert.equal(r.failed.length, 3, 'a wrong clock file is an error, not ignored');
+  const ok = await convertMany(files, 'gb', 'raw', {}); assert.deepEqual(ok.files.map((f) => f.name), ['A.srm', 'a (2).srm']); assert.equal(ok.failed[0].name, 'bad.sav'); assert.equal(ok.reports.length, 2);
+  const card = { name: 'card.mcr', bytes: ps1Build([ps1Save('BESLES-00001A', 1, 1), ps1Save('BESLES-00002B', 1, 2)]) }; assert.equal((await convertMany([card], 'ps1', 'mcs')).files.length, 2, 'every save on a card is exported');
+});
+test('save states of other emulators are named, not opened', () => {
+  assert.match(foreignState(zipStore([{ name: 'PCSX2 Savestate Version.id', data: noise(4) }]), 'x.p2s'), /PCSX2/); assert.match(foreignState(zipStore([{ name: 'BizState 1.0', data: noise(4) }]), 'x.State'), /BizHawk/); assert.match(foreignState(put(filled(64), 0, 'GTSE01'), 'GTSE01.s01'), /Dolphin/);
+  assert.equal(foreignState(noise(8192), 'x.sav'), ''); assert.equal(foreignState(zipStore([{ name: 'a.sav', data: noise(4) }]), 'x.zip'), '');
+});
+test('damaged input never crashes a reader in an unplanned way', async () => {
+  const odd = new Map(); const cases = []; let seed = 7; const rnd = (n) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
+  for (const sys of SYSTEMS.filter((x) => !x.folder)) for (const parts of SAMPLES[sys.id]) for (const f of targets(sys.id, parts)) if (!f.writeOnly) cases.push([sys.id, f, (await write(sys.id, f.id, parts, OPTS, 'game')).files[0].bytes]);
+  for (const [id, f, good] of cases) for (let i = 0; i < 6; i += 1) {
+    let b = good.slice(); if (i === 0) b = b.slice(0, rnd(b.length)); else if (i === 1) b = concat(b, noise(1 + rnd(700), i)); else if (i === 2) b = filled(0); else for (let k = 0; k < 12; k += 1) b[rnd(Math.min(b.length, i === 3 ? 256 : b.length))] = rnd(256);
+    try { f.detect(b); const r = await read(b, id, f.id, { name: 'x', rom, disk, key, sfo }); cardViews(getSystem(id), r.parts).forEach((v) => v.list(r.parts[v.part])); } catch (e) { if (e.name !== 'SaveError' && e.constructor.name !== 'SaveError') odd.set(`${id}/${f.id}: ${e.message}`, i); }
+  }
+  assert.deepEqual([...odd.keys()], []);
+});

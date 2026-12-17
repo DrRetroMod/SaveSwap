@@ -1,6 +1,6 @@
-import { SaveError, inflate, isRzip, rzip, unRzip } from './bytes.js';
+import { SaveError, inflate, isBlank, isRzip, rzip, same, unRzip } from './bytes.js';
 import { isZip, zipList } from './codecs.js';
-import { SYSTEMS, getFormat, getSystem } from './systems.js';
+import { SYSTEMS, cardViews, getFormat, getSystem } from './systems.js';
 
 export const splitName = (name) => { const i = name.lastIndexOf('.'); return i > 0 ? [name.slice(0, i), name.slice(i + 1).toLowerCase()] : [name, '']; };
 
@@ -81,7 +81,31 @@ export async function write(systemId, formatId, parts, opts = {}, baseName = 'sa
     const ext = file.ext ?? (opts.ext || f.ext[0]);
     out.push({ bytes, name: ext ? `${safe}.${ext}` : safe });
   }
-  return { files: out, notes };
+  return { files: out, notes, kept: sys.folder ? Object.keys(parts) : Object.keys(parts).filter((k) => carried.includes(k)), lost };
+}
+
+/** Opens what was just written and compares it with the save. `level`: same, padded, meaning, unread or differs. */
+export async function verify(systemId, formatId, parts, result, opts = {}) {
+  const sys = getSystem(systemId); const f = getFormat(sys, formatId); const main = result.files[0];
+  if (f.writeOnly) return { level: 'unread', text: 'This app cannot open this format again, so the result was not compared.' };
+  const ctx = { ...opts, name: splitName(main.name)[0], file: main.name }; (f.inputs || []).forEach((i) => { const x = result.files.slice(1).find((o) => i.match.test(o.name)); if (x) ctx[i.id] = x.bytes; });
+  let back; try { back = (await read(sys.folder || f.zip ? main.bytes : (await unwrap(main.bytes)).bytes, systemId, formatId, ctx)).parts; } catch (e) { return { level: 'differs', text: `The result could not be opened again: ${e.message}` }; }
+  const views = cardViews(sys, parts); const at = f.options && 'entry' in opts ? Number(opts.entry) : -1;
+  if (views.length && (at >= 0 || !result.kept.every((k) => back[k] && same(back[k], parts[k])))) {
+    const list = (p) => cardViews(sys, p).flatMap((v) => v.list(p[v.part])); const before = list(parts); const after = list(back); const want = at >= 0 ? before.slice(at, at + 1) : before;
+    if (want.every((e) => after.some((x) => same(x.data, e.data)))) return { level: 'same', text: `Opened again and compared: ${want.length === 1 ? 'the save is' : `all ${want.length} saves are`} identical.` };
+    if (!after.length || at >= 0) return { level: 'differs', text: 'The save in the result is not the same as the original.' };
+    const n = want.filter((e) => !after.some((x) => same(x.data, e.data))).length; return { level: 'differs', text: `${n} of ${want.length} saves are missing from the result or changed.` };
+  }
+  let level = 'same';
+  for (const k of result.kept) {
+    const a = parts[k]; const b = back[k]; const name = sys.parts[k] || k;
+    if (!b) { if (isBlank(a)) continue; return { level: 'differs', text: `${name} could not be found in the result.` }; }
+    if (same(a, b) || f.equal?.(a, b)) continue;
+    const n = Math.min(a.length, b.length); const rest = a.length > n ? a.slice(n) : b.slice(n);
+    if (same(a.slice(0, n), b.slice(0, n)) && rest.length && isBlank(rest)) { if (level === 'same') level = 'padded'; } else if (k === 'rtc' || k === 'sfo' || f.restates) level = 'meaning'; else return { level: 'differs', text: `${name} in the result is not the same as the original.` };
+  }
+  return { level, text: { same: 'Opened again and compared: the saved data is identical.', padded: 'Opened again and compared: the saved data is identical. Only the empty filler at the end differs.', meaning: 'Opened again without errors. This format stores part of the save in another way, so it is not byte for byte the same.' }[level] };
 }
 
 /** One call from file bytes to output files. */

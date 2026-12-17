@@ -3,7 +3,7 @@
 import { hasAt, hex } from './bytes.js';
 import { bad, choice, fileChoice, one, textChoice } from './kit.js';
 import { isZip, zipList, zipStore } from './codecs.js';
-import { sfoText } from './psp.js';
+import { isSfo, sfoText } from './psp.js';
 import { decryptFile, encryptFile, guarded, isPfd, pfdOpen, pfdSeal, ps3Keys, sfoSigned } from './ps3.js';
 import { isStfs, metaName, stfsRead } from './xbox.js';
 
@@ -22,7 +22,8 @@ async function open(b) {
   }
   return files.length ? files : bad('This folder is empty.');
 }
-export const folderFiles = open; export const folderNames = namesIn;
+export const folderFiles = open;
+export const folderNames = namesIn;
 /** The files below the folder that `path` matches. Stops if several different saves match. */
 function below(files, path, what) {
   const found = new Map(); files.forEach((f) => { const m = f.name.match(path); if (m) { const k = m[0]; if (!found.has(k)) found.set(k, m); } });
@@ -178,6 +179,45 @@ const ps3 = system('ps3', 'PlayStation 3', [
   }),
 ]);
 
+// ---------- PS Vita and PlayStation 4 ----------
+// Both keep a save as a folder with a “sce_sys” folder inside. Only decrypted copies can be moved; the console’s own encryption is tied to the account and cannot be made here.
+const SCE = /^(?:.*\/)?(?=sce_sys\/)/i;
+async function sceRead(b, what, locked) {
+  const all = await open(b); if (all.some((f) => locked.test(f.name))) bad(`This ${what} save is still encrypted. Copy it from the console with Apollo Save Tool, which decrypts it.`);
+  const r = below(all, SCE, `${what} saves`) || (all.some((f) => /^sce_sys\//i.test(f.name)) ? { prefix: '', files: all } : null); const sfo = r && find(r.files, 'SCE_SYS/PARAM.SFO');
+  if (!r) bad(`No decrypted ${what} save was found. It always has a folder named “sce_sys” inside.`); const at = r.prefix.split('/').slice(0, -1);
+  if (sfo && !isSfo(sfo)) bad('The param.sfo in this save is damaged.');
+  return { ...r, at, sfo, title: sfo ? [sfoText(sfo, 'MAINTITLE'), sfoText(sfo, 'SUBTITLE'), sfoText(sfo, 'TITLE')].filter(Boolean).slice(0, 2).join(', ').replace(/\s+/g, ' ') : '' };
+}
+const product = (v, kind, sample) => (kind.test(String(v || '').trim()) ? String(v).trim().toUpperCase() : bad(`Type the game’s ID, such as ${sample}.`));
+const SERIAL = /^[A-Z]{4}\d{5}$/i; const serialIn = (list) => list.map((x) => x.match(/(?:^|_)([A-Z]{4}\d{5})(?=_|$)/i)?.[1]).filter(Boolean).pop()?.toUpperCase();
+const SAME_GAME = 'The game’s region and version should match. Start the game once and save first, and keep a copy of that save.';
+const VITA_LOCK = /(^|\/)sce_pfs\//i; const vitaRead = async (b) => { const r = await sceRead(b, 'PS Vita', VITA_LOCK); return result(r.files, { id: serialIn(r.at), dir: r.at.at(-1)?.replace(/^[A-Z]{4}\d{5}_/i, '') }, r.title ? [`Game: ${r.title}`] : []); };
+const vitaOptions = (p) => [textChoice('tid', 'Game ID', p[INFO]?.id || '', 'Nine characters, such as PCSE00120.')];
+const vita = system('vita', 'PS Vita', [
+  folder({
+    id: 'vita3k', name: 'Vita3K folders', usedBy: 'Vita3K (the “ux0” folder)', kind: 'Emulator', path: /(^|\/)user\/\d\d\/savedata\/[^/]+\/(?!sce_pfs)/i, score: 92, read: vitaRead, options: vitaOptions,
+    write(p, o) { const id = product(o.tid || p[INFO]?.id, SERIAL, 'PCSE00120'); return pack(filesOf(p), `ux0/user/00/savedata/${id}/`, ['Copy the “ux0” folder over the one in Vita3K’s storage folder.', SAME_GAME]); },
+  }),
+  folder({
+    id: 'apollo', name: 'Decrypted save for a PS Vita', usedBy: 'PS Vita with Apollo Save Tool (data/savegames)', kind: 'Console save manager', path: /(^|\/)[A-Z]{4}\d{5}_[^/]+\/sce_sys\//i, score: 94, read: vitaRead, options: vitaOptions,
+    write(p, o) { const id = product(o.tid || p[INFO]?.id, SERIAL, 'PCSE00120'); return pack(filesOf(p), `data/savegames/${id}_${p[INFO]?.dir || id}/`, ['Copy the “data” folder to ux0: on the PS Vita, then import the save with Apollo Save Tool. It encrypts the save for that console.', SAME_GAME]); },
+  }),
+]);
+const PS4_LOCK = /(^|\/)SAVEDATA\/[0-9a-f]{16}\/CUSA\d{5}\//i; const ps4Read = async (b) => { const r = await sceRead(b, 'PlayStation 4', PS4_LOCK); return result(r.files, { id: (r.sfo && sfoText(r.sfo, 'TITLE_ID')) || serialIn(r.at), dir: (r.sfo && sfoText(r.sfo, 'SAVEDATA_DIRECTORY')) || r.at.at(-1)?.replace(/^[0-9a-f]{8}_CUSA\d{5}_/i, '') }, r.title ? [`Game: ${r.title}`] : []); };
+const ps4Options = (p) => [textChoice('tid', 'Game ID', p[INFO]?.id || '', 'CUSA and five digits.'), textChoice('dir', 'Save folder name', p[INFO]?.dir || '', 'The name the game gives this save.')];
+const ps4Ids = (p, o) => ({ id: product(o.tid || p[INFO]?.id, SERIAL, 'CUSA00001'), dir: String(o.dir || p[INFO]?.dir || '').trim().replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^\.+$/, '') || bad('Type the name of the save folder.') });
+const ps4 = system('ps4', 'PlayStation 4', [
+  folder({
+    id: 'shadps4', name: 'shadPS4 folders', usedBy: 'shadPS4 (user/home/1000/savedata)', kind: 'Emulator', path: /(^|\/)savedata\/CUSA\d{5}\/[^/]+\/sce_sys\//i, score: 96, read: ps4Read, options: ps4Options,
+    write(p, o) { const { id, dir } = ps4Ids(p, o); return pack(filesOf(p), `home/1000/savedata/${id}/${dir}/`, ['Copy the “home” folder over the one in shadPS4’s user folder. 1000 is its first user.', SAME_GAME]); },
+  }),
+  folder({
+    id: 'apollo', name: 'Decrypted save for a PS4', usedBy: 'PS4 with Apollo Save Tool (PS4/APOLLO on a USB stick)', kind: 'Console save manager', path: /(^|\/)[0-9a-f]{8}_[A-Z]{4}\d{5}_[^/]+\/sce_sys\//i, score: 96, read: ps4Read, options: ps4Options,
+    write(p, o) { const { id, dir } = ps4Ids(p, o); return pack(filesOf(p), `PS4/APOLLO/00000001_${id}_${dir}/`, ['Copy the “PS4” folder to a USB stick, then import and resign the save with Apollo Save Tool on the PS4. This app cannot sign it for an account.', SAME_GAME]); },
+  }),
+]);
+
 // ---------- original Xbox ----------
 const UDATA = /^(?:.*\/)?UDATA\/(?=[0-9a-f]{8}\/)/i; const TITLE = /^([0-9a-f]{8})\//i;
 const xbGames = (p) => { const g = new Map(); Object.keys(p).forEach((n) => { const m = n.match(TITLE); if (m && !g.has(m[1])) { const t = Object.keys(p).find((x) => x.toLowerCase() === `${m[1].toLowerCase()}/titlemeta.xbx`); g.set(m[1], t ? metaName(p[t], 'TitleName') : ''); } }); return [...g].map(([value, n]) => ({ value, label: n ? `${n} (${value})` : value })); };
@@ -218,4 +258,4 @@ const x360 = system('x360', 'Xbox 360', [
   }),
 ]);
 
-export const FOLDERS = [n3ds, wiiu, nx, ps3, xbox, x360];
+export const FOLDERS = [n3ds, wiiu, nx, ps3, vita, ps4, xbox, x360];

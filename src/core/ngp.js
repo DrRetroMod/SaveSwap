@@ -1,5 +1,5 @@
 // Neo Geo Pocket saves. The cartridge saves into its own flash ROM, so emulators either list the changed blocks or keep the whole chip.
-import { concat, filled, put16, put32, resize, u16, u32 } from './bytes.js';
+import { concat, filled, put16, put32, resize, same, u16, u32 } from './bytes.js';
 import { K, bad } from './kit.js';
 
 const MB = K * K; const CHIP = 2 * MB;
@@ -23,6 +23,11 @@ export function forRace(b) {
   const l = split(ngpBlocks(b), (at, left) => Math.min(left, 0x10000 - (at & 0xffff)));
   if (l.length > 35) bad('This save has more separate pieces than RACE can load.');
   return ngpPack(l);
+}
+/** Two block lists that put the same bytes in the same places, however they are cut up. */
+export function sameFlash(a, b) {
+  const join = (x) => { const r = []; ngpBlocks(x).sort((p, q) => p.at - q.at).forEach((n) => { const l = r.at(-1); if (l && l.at + l.data.length === n.at) l.data = concat(l.data, n.data); else r.push({ ...n }); }); return r; };
+  const [x, y] = [join(a), join(b)]; return x.length === y.length && x.every((n, i) => n.at === y[i].at && same(n.data, y[i].data));
 }
 const place = (at) => (at >= 0x200000 && at < 0x400000 ? at - 0x200000 : at >= 0x800000 && at < 0xa00000 ? at - 0x800000 + CHIP : bad('This save writes outside the cartridge’s flash memory.'));
 const chip = (rom) => { const size = SIZES.find((s) => s >= rom.length); return size ? resize(rom, size, 0xff) : bad('This ROM is too large for a Neo Geo Pocket game.'); };

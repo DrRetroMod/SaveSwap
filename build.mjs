@@ -2,6 +2,7 @@
 // Modules are wrapped in functions and linked by name, so top-level names never clash.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
+import { Script } from 'node:vm';
 
 const done = new Map(); const out = [];
 function add(file) {
@@ -18,7 +19,8 @@ function add(file) {
   return id;
 }
 add(normalize('src/ui/app.js'));
-const js = `'use strict';\n${out.join('\n')}`.replace(/<\/script/g, '<\\/script');
+const js = `'use strict';\n${out.join('\n')}`.replace(/<\/script/g, '<\\/script').replace('__VERSION__', JSON.parse(readFileSync('package.json', 'utf8')).version);
+new Script(js); // stops the build if the bundle would not run
 const html = readFileSync('src/ui/index.html', 'utf8')
   .replace('/*CSS*/', () => readFileSync('src/ui/style.css', 'utf8')).replace('/*JS*/', () => js);
 mkdirSync('dist', { recursive: true });

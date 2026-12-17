@@ -2,7 +2,10 @@ import { SaveError, collapse, concat, expand, filled, fmtSize, isBlank, same, sw
 import { repairPs1 } from '../core/cards-sony.js';
 import { repairGc } from '../core/cards-nintendo.js';
 import { SYSTEMS, cardViews, getFormat, getSystem } from '../core/systems.js';
-import { detect, optionsFor, read, splitName, targets, unwrap, write, zipFiles } from '../core/convert.js';
+import { detect, optionsFor, read, splitName, targets, unwrap, verify, write, zipFiles } from '../core/convert.js';
+import { commonSystems, convertMany, inspect } from '../core/batch.js';
+import { buildReport, reportText } from '../core/report.js';
+import { foreignState } from '../core/refuse.js';
 import { KINDS, diff, findAll, patchApply, patchText, sums, toBytes, xor } from '../core/edit.js';
 import { isRaState } from '../core/states.js';
 import { zipStore } from '../core/codecs.js';
@@ -21,11 +24,12 @@ function h(tag, props = {}, ...kids) {
   return el;
 }
 
+const VERSION = '__VERSION__'; // filled in by build.mjs
 const S = {
   view: 'convert', file: null, bytes: null, wrapper: null, found: null, system: '', source: '', parts: null, original: null,
   notes: [], error: '', target: '', opts: {}, outName: '', dirty: false,
   part: '', cur: 0, anchor: 0, side: 'hex', nibble: 0, undo: [], redo: [], find: '',
-  zip: null, extras: [], ctx: {}, kept: {}, hits: null,
+  zip: null, extras: [], ctx: {}, kept: {}, hits: null, raw: null, last: null, batch: null,
 };
 
 let toastTimer;
@@ -37,13 +41,14 @@ const leaveOk = () => !S.dirty || window.confirm('You have edits that are not sa
 const INPUTS = SYSTEMS.flatMap((sys) => sys.formats.flatMap((f) => (f.inputs || []).map((i) => ({ ...i, system: sys.id, format: f.id }))));
 const helper = (name) => INPUTS.find((i) => i.match.test(name));
 /** Opens one save. Other files opened with it are used if the save's format asks for them (VMI, PARAM.SFO, game key). */
-async function openFiles(files) {
+async function openFiles(files, alone = false) {
   if (!leaveOk()) return;
-  const main = files.find((f) => !helper(f.name)) || files[0]; const { name } = main; let raw = main.bytes;
-  Object.assign(S, { file: { name, size: raw.length }, bytes: null, wrapper: null, parts: null, original: null, notes: [], error: '', found: { candidates: [], certain: false }, system: '', source: '', target: '', opts: {}, dirty: false, outName: splitName(name)[0], view: 'convert', zip: null, folder: !!main.folder, hits: null, kept: {}, extras: files.filter((f) => f !== main && helper(f.name)) });
-  const unused = files.length - 1 - S.extras.length;
+  const saves = files.filter((f) => !helper(f.name) && !f.folder && !/\.(png|jpe?g|gif|bmp|txt|nfo|at3|pmf)$/i.test(f.name)); if (saves.length > 1 && !alone) { await openBatch(saves, files.filter((f) => !saves.includes(f))); return; }
+  const main = (alone ? null : files.find((f) => f === saves[0])) || files.find((f) => !helper(f.name)) || files[0]; const { name } = main; let raw = main.bytes;
+  Object.assign(S, { file: { name, size: raw.length }, bytes: null, wrapper: null, parts: null, original: null, notes: [], error: '', found: { candidates: [], certain: false }, system: '', source: '', target: '', opts: {}, dirty: false, outName: splitName(name)[0], view: 'convert', zip: null, folder: !!main.folder, hits: null, kept: {}, raw, last: null, batch: null, extras: files.filter((f) => f !== main && helper(f.name)) });
   try {
     if (!raw.length) throw new SaveError('This file is empty.');
+    const state = foreignState(raw, name); if (state) throw new SaveError(state);
     const zip = S.folder ? null : zipFiles(raw); if (!S.folder && zip && detect(raw, name).candidates.length) S.folder = true;
     if (zip?.length > 1 || (zip && S.folder)) S.zip = { list: zip, at: S.folder ? -1 : 0, whole: raw };
     if (S.folder && !S.zip) S.outName = name;
@@ -51,7 +56,13 @@ async function openFiles(files) {
     await recognize(raw, S.zip && !S.folder ? zip[0].name : name);
   } catch (e) { S.bytes = S.bytes || raw; S.error = fail(e); }
   render();
-  if (unused > 0) toast(`Opened ${name}. To put several saves on one memory card, use Add saves under Saves. Otherwise open them one at a time.`);
+}
+/** Several saves at once: all go to the same format. */
+async function openBatch(files, extras) {
+  const list = []; for (const f of files) { try { list.push(await inspect(f)); } catch (e) { list.push({ ...f, error: fail(e), found: { candidates: [], certain: false } }); } }
+  const good = list.filter((f) => !f.error); const ids = commonSystems(good); const sure = good[0]?.found.candidates[0]?.system; const system = good.length && good.every((f) => f.found.certain && f.found.candidates[0].system === sure) ? sure : ids.length === 1 ? ids[0] : '';
+  Object.assign(S, { file: null, bytes: null, parts: null, found: null, system: '', source: '', dirty: false, zip: null, folder: false, view: 'convert', batch: { files: list, extras, ids, system, target: '', busy: false, result: null } });
+  render();
 }
 async function recognize(raw, name) {
   const u = S.folder ? { bytes: raw, wrapper: null } : await unwrap(raw);
@@ -69,7 +80,7 @@ async function pickZip(i) {
 }
 const inputsOf = () => (S.system && S.source && getFormat(getSystem(S.system), S.source).inputs) || [];
 async function load() {
-  Object.assign(S, { parts: null, original: null, notes: [], error: '', target: '', opts: {}, undo: [], redo: [], cur: 0, anchor: 0, dirty: false, hits: null });
+  Object.assign(S, { last: null, parts: null, original: null, notes: [], error: '', target: '', opts: {}, undo: [], redo: [], cur: 0, anchor: 0, dirty: false, hits: null });
   if (!S.system || !S.source) return;
   S.ctx = { name: S.outName, file: S.zip && !S.folder ? S.zip.list[S.zip.at].name.split('/').pop() : S.file.name };
   inputsOf().forEach((i) => { const f = S.extras.find((x) => x.id === i.id) || S.extras.find((x) => !x.id && i.match.test(x.name)); if (f) { S.ctx[i.id] = f.bytes; S.kept[i.id] = f.bytes; } });
@@ -110,7 +121,7 @@ async function openFolder(name, files) {
   const real = files.filter((f) => !/(^|\/)(\.DS_Store|\._[^/]*|Thumbs\.db)$/.test(f.name)); if (!real.length) { toast('This folder is empty.'); return; }
   const zip = zipStore(real.map((f) => ({ name: f.name, data: f.bytes }))); const known = detect(zip, 'folder.zip').candidates.length;
   const flat = real.map((f) => ({ name: f.name.split('/').pop(), bytes: f.bytes })).filter((f) => !/\.(png|jpe?g|txt|pmf|at3)$/i.test(f.name));
-  if (!known && ((flat.length > 1 && flat.some((f) => helper(f.name))) || (flat.length === 1 && detect(flat[0].bytes, flat[0].name).certain))) await openFiles(flat); else await openFiles([{ name, bytes: zip, folder: true }]);
+  if (!known && ((flat.length > 1 && flat.some((f) => helper(f.name))) || (flat.length === 1 && detect(flat[0].bytes, flat[0].name).certain))) await openFiles(flat, true); else await openFiles([{ name, bytes: zip, folder: true }]);
 }
 const guarded = async (work) => { try { await work(); } catch (e) { toast(fail(e)); } };
 
@@ -136,10 +147,39 @@ async function saveAll(files, notes) {
 }
 async function doConvert() {
   try {
-    const { files, notes } = await write(S.system, S.target, S.parts, S.opts, S.outName.trim() || 'save');
+    const result = await write(S.system, S.target, S.parts, S.opts, S.outName.trim() || 'save'); result.check = await verify(S.system, S.target, S.parts, result, S.opts);
+    if (result.check.level === 'differs' && !window.confirm(`The check after converting found a problem.\n\n${result.check.text}\n\nSave the file anyway?`)) return;
     const single = getFormat(getSystem(S.system), S.target).single || 'entry' in S.opts;
-    if (await saveAll(files, notes) && !single) { S.dirty = false; render('go'); }
+    const about = { version: VERSION, source: { name: S.file.name, bytes: S.raw, wrapper: S.wrapper }, system: S.system, from: S.source, to: S.target, readNotes: S.notes.slice(), opts: { ...S.opts }, edited: S.dirty, result };
+    if (await saveAll(result.files, [])) { if (!single) S.dirty = false; S.last = about; render('go'); }
   } catch (e) { toast(fail(e)); }
+}
+
+const textFile = (name, text) => saveFile(name, new TextEncoder().encode(text));
+/** What the last conversion did, with the choice to keep a report of it. */
+function lastResult() {
+  if (!S.last || S.last.to !== S.target) return null; const { result } = S.last; const name = splitName(result.files[0].name)[0];
+  const save = async (json) => { try { const r = await buildReport(S.last); await textFile(`${name} report.${json ? 'json' : 'txt'}`, json ? JSON.stringify(r, null, 2) : reportText(r)); } catch (e) { toast(fail(e)); } };
+  return h('div', { className: 'done', id: 'done' }, h('b', {}, `Converted: ${result.files.map((f) => f.name).join(', ')}`), h('p', { className: 'small' }, result.check.text), result.notes.map((n) => h('p', { className: 'small' }, n)),
+    h('div', { className: 'bar' }, h('button', { onclick: () => save(false) }, 'Save report…'), h('button', { onclick: () => save(true) }, 'Save report as JSON…')));
+}
+/** Several files, one target format. */
+function batchView() {
+  const b = S.batch; const sys = b.system && getSystem(b.system); const list = sys ? sys.formats.filter((f) => !f.readOnly) : []; if (sys && !list.some((f) => f.id === b.target)) b.target = list[0].id;
+  const run = async () => {
+    b.busy = true; b.result = null; render();
+    try { b.result = await convertMany(b.files.filter((f) => !f.error), b.system, b.target, { extras: b.extras, version: VERSION }); b.result.failed.push(...b.files.filter((f) => f.error).map((f) => ({ name: f.name, reason: f.error }))); } catch (e) { toast(fail(e)); }
+    b.busy = false; render();
+    if (b.result?.files.length) { const all = zipStore([...b.result.files.map((f) => ({ name: f.name, data: f.bytes })), { name: 'SaveSwap report.txt', data: new TextEncoder().encode([...b.result.reports.map(reportText), ...(b.result.failed.length ? ['Not converted', ...b.result.failed.map((f) => `  ${f.name}: ${f.reason}`)] : [])].join('\n\n')) }]); await saveAll([{ name: `${sys.name.replace(/[\\/:*?"<>|]/g, '-')} saves.zip`, bytes: all }], []); }
+  };
+  const state = (f) => { const bad = b.result?.failed.find((x) => x.name === f.name); if (bad) return note(bad.reason, 'err'); if (f.error) return note(f.error, 'err'); if (b.result) return h('span', { className: 'small' }, `Converted: ${b.result.files.filter((x) => x.from === f.name).map((x) => x.name).join(', ')}`); const hit = sys && f.found.candidates.find((c) => c.system === b.system); return h('span', { className: 'small' }, hit ? getFormat(sys, hit.format).name : sys ? `Does not look like a ${sys.name} save` : `${f.found.candidates.length ? 'Could be: ' : 'Not recognized'}${[...new Set(f.found.candidates.map((c) => getSystem(c.system).name))].slice(0, 4).join(', ')}`); };
+  return h('div', { className: 'wide' }, h('h2', {}, `${b.files.length} saves`), h('p', { className: 'dim' }, 'Convert them all to one format. You get one zip with the new files and a report. To put saves on one memory card instead, open the card and use Add saves under Saves.'),
+    h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['File', 'What it is', ''].map((t) => h('th', {}, t)))), h('tbody', {}, b.files.map((f) => h('tr', {}, h('td', {}, f.name), h('td', {}, state(f)), h('td', { className: 'act' }, h('button', { 'aria-label': `Open only ${f.name}`, onclick: () => { const own = b.extras.filter((x) => splitName(x.name)[0].toLowerCase() === splitName(f.name)[0].toLowerCase()); openFiles([{ name: f.name, bytes: f.bytes }, ...own]); } }, 'Open alone'))))))),
+    h('div', { className: 'opts' }, select('bsystem', 'Console', b.system, [{ value: '', label: 'Choose the console…' }, ...[...b.ids, ...SYSTEMS.filter((s) => !s.folder && !b.ids.includes(s.id)).map((s) => s.id)].map((id) => ({ value: id, label: getSystem(id).name }))], (v) => { Object.assign(b, { system: v, target: '', result: null }); render(); }),
+      sys && select('btarget', 'Convert to', b.target, list.map((f) => ({ value: f.id, label: `${f.name} (${f.ext[0] ? `.${f.ext[0]}` : 'no extension'})` })), (v) => { Object.assign(b, { target: v, result: null }); render(); })),
+    sys && h('p', { className: 'small dim' }, `Used by: ${getFormat(sys, b.target).usedBy}`),
+    b.result && note(`${b.result.files.length} file${b.result.files.length === 1 ? '' : 's'} made${b.result.failed.length ? `, ${b.result.failed.length} not converted. The reasons are in the table` : ', all opened again and checked'}.`),
+    h('div', { className: 'go' }, h('button', { className: 'primary', id: 'go', disabled: !sys || b.busy, onclick: run }, b.busy ? 'Converting…' : 'Convert all and save')));
 }
 
 // ---------- shared pieces ----------
@@ -202,23 +242,25 @@ function contents(sys) {
 }
 // ---------- Convert ----------
 function convertView() {
+  if (S.batch) return batchView();
   if (!S.file) {
     return h('div', { className: 'drop' },
       h('div', { className: 'cart', onclick: () => $('file').click() }, h('div', { className: 'label' }, h('b', {}, 'Drop a save here'), h('span', { className: 'small' }, '.sav .srm .sra .eep .fla .mpk .mcr .ps2 .psu .vmp .gci .vms .dsv .bkr and more'))),
       h('h2', {}, 'Move a save between consoles, flash carts and emulators'),
       h('p', { style: 'margin:8px auto 18px' }, 'The app reads what is really inside the file and only offers formats that system uses. Your file stays on this computer, and the original is never changed.'),
       h('div', { className: 'bar center' }, h('button', { className: 'primary', onclick: () => $('file').click() }, 'Open save…'), h('button', { onclick: () => $('folder').click() }, 'Open folder…')),
-      h('p', { className: 'small dim', style: 'margin:14px auto 0' }, '3DS, Switch, Wii U, PS3 and Xbox saves are folders. Drop the whole folder, or a zip of it.'));
+      h('p', { className: 'small dim', style: 'margin:14px auto 0' }, '3DS, Switch, Wii U, PS3, PS4, Vita and Xbox saves are folders. Drop the whole folder, or a zip of it. Drop several saves of one console to convert them together.'));
   }
   const sys = S.system && getSystem(S.system);
   const likely = [...new Set(S.found.candidates.map((c) => c.system))];
-  const sysChoices = [{ value: '', label: 'Choose the console…' }, ...[...likely, ...SYSTEMS.filter((s) => !S.folder || s.folder).map((s) => s.id).filter((id) => !likely.includes(id))].map((id) => ({ value: id, label: getSystem(id).name + (likely.includes(id) && !S.found.certain ? ' (possible)' : '') }))];
+  const sysChoices = [{ value: '', label: 'Choose the console…' }, ...[...likely, ...SYSTEMS.filter((s) => !S.folder || s.folder || s.formats.some((f) => f.zip)).map((s) => s.id).filter((id) => !likely.includes(id))].map((id) => ({ value: id, label: getSystem(id).name + (likely.includes(id) && !S.found.certain ? ' (possible)' : '') }))];
   const left = h('section', {},
     h('div', { className: 'cart' }, h('div', { className: 'label' }, sys && h('span', { className: 'sys' }, sys.name), h('b', {}, S.file.name),
       h('span', { className: 'small' }, fmtSize(S.file.size), S.wrapper ? `, ${S.wrapper} removed` : '', S.parts ? `. Contains: ${contents(sys)}` : ''), dataMap(S.bytes))),
     h('div', { className: 'setup' },
       !S.found.certain && !S.system && note(likely.length ? 'Several consoles use files like this one, so the file alone cannot tell which it is. Choose the console.' : S.folder ? 'Many consoles keep a save as a folder like this one. Choose the console it is for.' : 'This file was not recognized. If you know what it is, choose the console and format.'),
       S.zip && select('zip', `File in this zip (${S.zip.list.length})`, S.zip.at, [{ value: -1, label: 'The whole zip, as one save folder' }, ...S.zip.list.map((f, i) => ({ value: i, label: f.name }))], (v) => pickZip(Number(v))),
+      S.zip && !S.folder && S.zip.list.length > 1 && h('button', { id: 'zipall', onclick: async () => { if (!leaveOk()) return; try { const all = []; for (const f of S.zip.list) all.push({ name: f.name.split('/').pop(), bytes: await f.data() }); S.dirty = false; await openFiles(all); } catch (e) { toast(fail(e)); } } }, `Convert all ${S.zip.list.length} files…`),
       S.bytes && isRaState(S.bytes) && !S.found.candidates.length && note('This is a RetroArch save state, not a save. The app can take the battery save out of states from Gambatte, Snes9x, mGBA and VBA-Next only.'),
       S.error && note(S.error, 'err'),
       select('system', 'Console', S.system, sysChoices, pickSystem),
@@ -245,7 +287,7 @@ function targetPanel(sys) {
     optError && note(optError, 'err'),
     h('div', { className: 'opts' }, opts.map(field)),
     h('div', { className: 'go' }, h('label', { className: 'f' }, h('span', {}, 'File name (match your game’s file name)'), h('input', { type: 'text', id: 'outname', value: S.outName, oninput: (e) => { S.outName = e.target.value; } })),
-      h('button', { className: 'primary', id: 'go', disabled: !S.target || !!optError, onclick: doConvert }, 'Convert and save')));
+      h('button', { className: 'primary', id: 'go', disabled: !S.target || !!optError, onclick: doConvert }, 'Convert and save')), lastResult());
 }
 
 // ---------- editing helpers ----------
@@ -258,6 +300,11 @@ function step(from, to) {
 }
 
 // ---------- Saves on a memory card ----------
+/** Saves deleted on the console whose name is still on the card. */
+function gone(sys, part) {
+  let names = []; try { names = sys.deleted?.(S.parts[part]) || []; } catch { names = []; }
+  return names.length ? h('p', { className: 'small dim' }, `Deleted on the console, with the name still on the card: ${names.join(', ')}. This app does not restore them.`) : null;
+}
 function savesView() {
   if (!S.parts) return needFile('Open a memory card to list, export, delete or add saves.');
   const sys = getSystem(S.system); const views = cardViews(sys, S.parts);
@@ -273,7 +320,7 @@ function savesView() {
       list.length ? h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['Save', 'ID', 'Size', ''].map((t) => h('th', {}, t)))),
         h('tbody', {}, list.map((e, i) => h('tr', {}, h('td', {}, e.title || '(no title)'), h('td', { className: 'small' }, e.name), h('td', { className: 'small', style: 'white-space:nowrap' }, e.size),
           h('td', { className: 'act' }, single.length ? h('select', { 'aria-label': `Export ${e.title || e.name}`, onchange: async (ev) => { const id = ev.target.value; ev.target.value = ''; try { const r = await write(S.system, id, S.parts, { entry: before + i }); await saveAll(r.files, r.notes); } catch (err) { toast(fail(err)); } } }, h('option', { value: '' }, 'Export as…'), single.map((f) => h('option', { value: f.id }, `${f.name}${f.ext.length ? ` (.${f.ext[0]})` : ''}`))) : null,
-            h('button', { 'aria-label': `Delete ${e.title || e.name}`, onclick: () => rebuild(list.filter((_, k) => k !== i), `Removed ${e.title || e.name}. Undo brings it back.`) }, 'Delete'))))))) : h('p', { className: 'dim' }, 'No saves.'));
+            h('button', { 'aria-label': `Delete ${e.title || e.name}`, onclick: () => rebuild(list.filter((_, k) => k !== i), `Removed ${e.title || e.name}. Undo brings it back.`) }, 'Delete'))))))) : h('p', { className: 'dim' }, 'No saves.'), gone(sys, v.part));
   }), S.dirty && note('Changes are only in memory. Go to Convert to write the new card to a file.'));
 }
 async function addSaves(files) {

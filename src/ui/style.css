@@ -55,3 +55,4 @@ dialog{width:min(520px,92vw);max-height:88vh;overflow:auto;border:1px solid var(
 .hits .bar button{flex:none}
 
 .bar.center{justify-content:center}
+.done{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-top:14px;overflow-wrap:anywhere}.done p{margin:6px 0}.done .bar{margin:10px 0 0}

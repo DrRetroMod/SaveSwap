@@ -427,7 +427,7 @@ const MCX_KEY = Uint8Array.of(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x
 const MCX_IV = Uint8Array.of(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00);
 const ps1 = {
   id: 'ps1', name: 'PlayStation', parts: { card: 'Memory card' },
-  card: { part: 'card', list: sony.ps1List, build: sony.ps1Build },
+  card: { part: 'card', list: sony.ps1List, build: sony.ps1Build }, deleted: sony.ps1Deleted,
   formats: [
     { id: 'raw', name: 'Memory card image', ext: ['mcr', 'mcd', 'srm', 'mc', 'bin', 'vm1', 'ps', 'psm', 'ddf'], usedBy: 'DuckStation, ePSXe, PCSX, RetroArch (.srm), MiSTer (.mcd), MemCard PRO (.mcd), PS3 internal (.vm1), card dumpers', kind: 'Emulator / card dump', carries: ['card'], ra: true, detect: (b) => (sony.isPs1Card(b) ? 96 : 0), read: psCard, write: (p) => one(p.card) },
     { id: 'gme', name: 'DexDrive', ext: ['gme'], usedBy: 'InterAct DexDrive, GameFAQs saves', kind: 'Memory card reader', carries: ['card'], detect: (b) => (b.length === 3904 + sony.PS1_SIZE || isShortGme(b) ? 95 : 0),
@@ -498,7 +498,7 @@ const ps2Single = (id, name, ext, usedBy, kind, detect, read) => ({
 });
 const PSU_HINT = 'Use the EMS .psu save instead. Save managers on the PS2 and PCSX2 read it.';
 const ps2 = {
-  id: 'ps2', name: 'PlayStation 2', parts: { card: 'Memory card' }, card: { part: 'card', list: p2.ps2List, build: p2.ps2Build },
+  id: 'ps2', name: 'PlayStation 2', parts: { card: 'Memory card' }, card: { part: 'card', list: p2.ps2List, build: p2.ps2Build }, deleted: p2.ps2Deleted,
   formats: [
     ps2File(true), ps2File(false),
     {

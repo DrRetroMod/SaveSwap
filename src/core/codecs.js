@@ -198,18 +198,21 @@ export function zipList(b) {
   for (let i = u16(b, e + 10, true); i > 0; i -= 1) {
     if (!hasAt(b, o, 'PK\x01\x02')) throw new SaveError('This zip file is damaged.');
     const [method, packed, size, nameLen, extra, comment, at] = [u16(b, o + 10, true), u32(b, o + 20, true), u32(b, o + 24, true), u16(b, o + 28, true), u16(b, o + 30, true), u16(b, o + 32, true), u32(b, o + 42, true)];
-    const locked = u16(b, o + 8, true) & 1; const name = new TextDecoder().decode(b.slice(o + 46, o + 46 + nameLen));
+    const sum = u32(b, o + 16, true); const locked = u16(b, o + 8, true) & 1; const name = new TextDecoder().decode(b.slice(o + 46, o + 46 + nameLen));
     if (!name.endsWith('/')) list.push({ name, size, async data() {
       if (locked) throw new SaveError('This zip file has a password. Unzip it first.');
       const from = at + 30 + u16(b, at + 26, true) + u16(b, at + 28, true); const raw = b.slice(from, from + packed);
       if (method !== 0 && method !== 8) throw new SaveError('This zip file uses a compression type that is not supported. Unzip it first.');
-      return method ? inflate(raw, 'deflate-raw') : raw;
+      const d = method ? await inflate(raw, 'deflate-raw', size) : raw;
+      if (d.length !== size || crc32(d) !== sum) throw new SaveError(`“${name}” in this zip is damaged.`);
+      return d;
     } });
     o += 46 + nameLen + extra + comment;
   }
   return list;
 }
 export function zipStore(files) {
+  const odd = files.find((f) => /(^|[\\/])\.\.([\\/]|$)|^[\\/]/.test(f.name)); if (odd) throw new SaveError(`This save holds an unsafe file name: ${odd.name}`);
   const body = []; const dir = []; let at = 0;
   for (const f of files) {
     const name = new TextEncoder().encode(f.name); const h = filled(30 + name.length); const c = filled(46 + name.length);

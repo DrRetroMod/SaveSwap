@@ -115,8 +115,15 @@ export const hex = (b) => Array.from(b, (v) => v.toString(16).padStart(2, '0')).
 async function pipe(b, stream) {
   return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(stream)).arrayBuffer());
 }
-export async function inflate(b, kind = 'deflate') {
-  try { return await pipe(b, new DecompressionStream(kind)); } catch { throw new SaveError('The compressed data in this file is damaged.'); }
+/** Unpacks, but stops past `max` bytes, so a tiny file made to unpack without end cannot fill the memory. */
+export async function inflate(b, kind = 'deflate', max = 512 << 20) {
+  const r = new Blob([b]).stream().pipeThrough(new DecompressionStream(kind)).getReader(); const out = []; let n = 0;
+  for (;;) {
+    let x; try { x = await r.read(); } catch { throw new SaveError('The compressed data in this file is damaged.'); }
+    if (x.done) return concat(...out);
+    n += x.value.length; if (n > max) { r.cancel().catch(() => {}); throw new SaveError('This file unpacks to far more data than a save can hold, so it was not opened.'); }
+    out.push(x.value);
+  }
 }
 export const deflate = (b, kind = 'deflate') => pipe(b, new CompressionStream(kind));
 
